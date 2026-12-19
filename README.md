@@ -31,6 +31,16 @@ a 250 m radius.
 | Berlin    | Zoologischer Garten | VBB | [Open Berlin Zoologischer Garten](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/berlin-zoologischer-garten.toml) |
 | Wuppertal | Hauptbahnhof        | VRR | [Open Wuppertal Hauptbahnhof](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/wuppertal-hauptbahnhof.toml)         |
 
+### Demo: "Next to me" at a fixed position
+
+[Open the Berlin sample on the "Next to me" page at a fixed position](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/berlin-alexanderplatz.toml&coord=52.48755504398891,13.323539264493913#on-the-run)
+
+Add `coord=<latitude>,<longitude>` (the decimal pair Google Maps copies, e.g.
+`52.48755504398891, 13.323539264493913`) to pin the "Next to me" page to a position
+instead of the browser's location. The pin stays active until the locator button is
+pressed, which returns the page to live GPS. Plus Codes shown by Google Maps are not
+coordinates; copy the latitude/longitude pair instead.
+
 ## Server-Side Version
 
 This document describes the **Python/PyView server-side version** featuring:

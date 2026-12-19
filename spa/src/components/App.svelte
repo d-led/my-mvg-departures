@@ -22,6 +22,10 @@
   } from "../domain/models/index.js";
   import { calculateFillVerticalSpace, setFontSizesFromConfig } from "../utils/font-scaling.js";
   import { fetchConfigTomlFromSearch } from "../utils/config-url.js";
+  import {
+    parseCoordinateParam,
+    type GeoCoordinates,
+  } from "../utils/coordinate-param.js";
   import { shouldShowFailureNotice } from "../utils/failure-message.js";
   import {
     initDestinationScrolling,
@@ -57,6 +61,14 @@
   let onTheRunConfig = $state<OnTheRunConfiguration | null>(null);
   let onTheRunPoller = $state<OnTheRunPoller | null>(null);
   let onTheRunStatusMessages = $state<string[]>([]);
+  /** `?coord=lat,lon` pins the on-the-run page until the locator button is pressed. */
+  let forcedLocation: GeoCoordinates | null = readInitialFixedLocation();
+
+  function readInitialFixedLocation(): GeoCoordinates | null {
+    return typeof window === "undefined"
+      ? null
+      : parseCoordinateParam(window.location.search);
+  }
   let showFailureNotice = $derived(
     shouldShowFailureNotice(stopFailures, groupedDepartures),
   );
@@ -468,7 +480,9 @@
 
     const isOnTheRunRoute = route.isOnTheRun ?? route.path === ON_THE_RUN_ROUTE;
     if (isOnTheRunRoute && onTheRunConfig) {
-      onTheRunStatusMessages = ["Fetching location..."];
+      onTheRunStatusMessages = [
+        forcedLocation ? "Using fixed location..." : "Fetching location...",
+      ];
       await startOnTheRunPolling(route, onTheRunConfig);
       return;
     }
@@ -615,7 +629,9 @@
     groupedDepartures = [];
     unsupportedProviders = [];
     stopFailures = [];
-    onTheRunStatusMessages = ["Fetching location..."];
+    onTheRunStatusMessages = [
+      forcedLocation ? "Using fixed location..." : "Fetching location...",
+    ];
     apiStatus = "unknown";
 
     const refreshInterval = onTheRunConfig.updateLocationIntervalSeconds ?? 20;
@@ -668,6 +684,7 @@
     );
 
     onTheRunPoller = newPoller;
+    newPoller.setFixedLocation(forcedLocation);
     activePollers.add(newPoller);
     await newPoller.start();
 
@@ -724,6 +741,9 @@
       console.warn("On-the-run poller not available");
       return;
     }
+    // Pressing the locator button hands the position back to the browser.
+    forcedLocation = null;
+    onTheRunPoller.setFixedLocation(null);
     await onTheRunPoller.refreshNow();
   }
 </script>

@@ -153,6 +153,18 @@ allows cross-origin reads. GitHub's file pages
 (`github.com/<owner>/<repo>/blob/<ref>/<path>`) and gist pages also work: they are
 translated to their raw URLs. Pasting a link into the config dialog does the same.
 
+### "Next to me" at a fixed position
+
+Add `coord=<latitude>,<longitude>` to the URL to pin the **Next to me** page to a
+position instead of the browser's location. Use the decimal pair Google Maps copies
+(`52.48755504398891, 13.323539264493913`); whitespace around the comma is accepted.
+The pin overrides the browser position on every poll until the locator button
+(**Update location**) is pressed, after which the page follows live GPS again.
+Google Maps' Plus Codes (like `F8QF+2C Berlin`) are not parsed; copy the
+latitude/longitude pair instead.
+
+[Open the Berlin sample on the "Next to me" page at a fixed position](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/berlin-alexanderplatz.toml&coord=52.48755504398891,13.323539264493913#on-the-run)
+
 > **💡 Tip**: Use this SPA version to generate and test your TOML configuration, then copy the route and stop tables to the server-side or Inky versions for deployment!
 
 For configuration details and patterns, see the main [README.md](../README.md#configuration).

@@ -61,6 +61,8 @@ export class OnTheRunPoller {
   private readonly loop: PollLoop;
   private statusMessages: string[] = [];
   private lastLocation: { latitude: number; longitude: number } | null = null;
+  /** Coordinates from `?coord=…`; they replace the browser's until cleared. */
+  private fixedLocation: { latitude: number; longitude: number } | null = null;
   private readonly progress: PollProgressReporter;
   private readonly lastKnown = new LastKnownGroups();
 
@@ -105,23 +107,40 @@ export class OnTheRunPoller {
     await this.loop.refreshNow();
   }
 
+  /** Pin the position; `null` hands it back to the browser's geolocation. */
+  setFixedLocation(
+    location: { latitude: number; longitude: number } | null,
+  ): void {
+    this.fixedLocation = location;
+  }
+
   private async poll(fresh: boolean): Promise<void> {
+    const fixed = this.fixedLocation;
     const shouldUpdateLocation =
-      fresh ||
-      (this.config.updateLocationOnEveryPoll ?? true) ||
-      !this.lastLocation;
+      !fixed &&
+      (fresh ||
+        (this.config.updateLocationOnEveryPoll ?? true) ||
+        !this.lastLocation);
     this.setStatus([
-      shouldUpdateLocation ? "Fetching location..." : "Using last location...",
+      fixed
+        ? "Using fixed location..."
+        : shouldUpdateLocation
+          ? "Fetching location..."
+          : "Using last location...",
     ]);
-    const location = shouldUpdateLocation
-      ? await this.fetchLocationOrExplain()
-      : this.lastLocation!;
+    const location =
+      fixed ??
+      (shouldUpdateLocation
+        ? await this.fetchLocationOrExplain()
+        : this.lastLocation!);
     if (shouldUpdateLocation) {
       this.lastLocation = location;
     }
-    const locationLabel = shouldUpdateLocation
-      ? `Fetched location: ${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`
-      : `Using last location: ${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`;
+    const locationLabel = fixed
+      ? `Fixed location: ${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`
+      : shouldUpdateLocation
+        ? `Fetched location: ${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`
+        : `Using last location: ${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`;
     this.setStatus([locationLabel, "Finding nearby stops..."]);
     const nearby = this.nearbyFor(location.latitude, location.longitude);
     const nearbyStations = await this.fetchNearbyStationsOrExplain(

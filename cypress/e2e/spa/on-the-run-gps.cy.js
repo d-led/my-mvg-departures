@@ -268,6 +268,97 @@ describe("SPA on-the-run GPS coordinate search by city", () => {
     cy.get("#departures").should("contain", "U5");
   });
 
+  it("uses ?coord over the browser position until the locator button is pressed", () => {
+    const fixed = {
+      latitude: 52.48755504398891,
+      longitude: 13.323539264493913,
+    };
+    const requested = [];
+    let geolocationCalls = 0;
+
+    cy.intercept("**/locations/nearby*", (request) => {
+      const url = new URL(request.url);
+      expect(url.hostname).to.eq("v6.bvg.transport.rest");
+      const latitude = Number(url.searchParams.get("latitude"));
+      const longitude = Number(url.searchParams.get("longitude"));
+      requested.push({ latitude, longitude });
+      const atFixedPosition =
+        latitude === fixed.latitude && longitude === fixed.longitude;
+      request.reply({
+        statusCode: 200,
+        headers: CORS_HEADERS,
+        body: [
+          {
+            type: "stop",
+            id: atFixedPosition ? "900100003" : "900100002",
+            name: atFixedPosition
+              ? "S+U Alexanderplatz Bhf (Berlin)"
+              : "S+U Potsdamer Platz Bhf (Berlin)",
+            location: { latitude, longitude },
+            distance: 10,
+          },
+        ],
+      });
+    }).as("nearbyStops");
+
+    cy.intercept("**/stops/*/departures*", (request) => {
+      request.reply({
+        statusCode: 200,
+        headers: CORS_HEADERS,
+        body: vbbDepartures(),
+      });
+    }).as("departures");
+
+    cy.visit(
+      "/?coord=52.48755504398891,%2013.323539264493913#on-the-run",
+      {
+        onBeforeLoad(win) {
+          win.localStorage.setItem(CONFIG_TOML_KEY, onTheRunConfig(["auto"]));
+          cy.stub(win.navigator.geolocation, "getCurrentPosition").callsFake(
+            (success) => {
+              geolocationCalls += 1;
+              success({
+                coords: {
+                  latitude: BERLIN_ALEXANDERPLATZ.latitude,
+                  longitude: BERLIN_ALEXANDERPLATZ.longitude,
+                  accuracy: 5,
+                },
+                timestamp: Date.now(),
+              });
+            },
+          );
+        },
+      },
+    );
+
+    cy.wait("@nearbyStops");
+    cy.wait("@departures");
+    cy.get("#departures .direction-header", { timeout: 15000 }).should(
+      "contain",
+      "S+U Alexanderplatz Bhf",
+    );
+    cy.wrap(null).should(() => expect(geolocationCalls).to.eq(0));
+
+    cy.get('button[aria-label="Update location"]').click();
+
+    cy.wait("@nearbyStops");
+    cy.wait("@departures");
+    cy.get("#departures .direction-header", { timeout: 15000 }).should(
+      "contain",
+      "S+U Potsdamer Platz Bhf",
+    );
+    cy.wrap(null).should(() => expect(geolocationCalls).to.eq(1));
+    cy.then(() => {
+      expect(requested).to.deep.eq([
+        fixed,
+        {
+          latitude: BERLIN_ALEXANDERPLATZ.latitude,
+          longitude: BERLIN_ALEXANDERPLATZ.longitude,
+        },
+      ]);
+    });
+  });
+
   it("picks MVG for a position in Munich and asks MVG for nearby stops", () => {
     cy.intercept("**/api/bgw-pt/v3/stations/nearby*", (request) => {
       const params = new URL(request.url).searchParams;

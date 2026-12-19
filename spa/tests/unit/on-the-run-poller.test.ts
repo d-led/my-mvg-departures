@@ -405,6 +405,123 @@ describe("OnTheRunPoller progress", () => {
 
     expect(positions).toEqual([[52.52, 13.405]]);
   });
+
+  it("uses fixed coordinates without asking the browser", async () => {
+    const geolocation = vi.fn();
+    vi.stubGlobal("navigator", {
+      geolocation: { getCurrentPosition: geolocation },
+    });
+    const positions: Array<[number, number]> = [];
+    const statusUpdates: string[][] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({ departures: [vbbDeparture()] })),
+    );
+    const poller = new OnTheRunPoller(
+      (latitude, longitude) => {
+        positions.push([latitude, longitude]);
+        return {
+          adapter: "vbb",
+          repository: {
+            getNearbyStations: async () => [
+              {
+                id: "900100014",
+                name: "U Märkisches Museum (Berlin)",
+                latitude,
+                longitude,
+                distanceMeters: 25,
+              },
+            ],
+          },
+        };
+      },
+      emptyCache(),
+      { radiusMeters: 100 },
+      {
+        onUpdate: () => {},
+        onError: () => {},
+        onStatusUpdate: (messages) => statusUpdates.push(messages),
+      },
+      undefined,
+      [],
+      { attempts: 1, delayMs: 0 },
+    );
+    poller.setFixedLocation({
+      latitude: 52.48755504398891,
+      longitude: 13.323539264493913,
+    });
+
+    await poller.start();
+    await poller.refreshNow();
+    poller.stop();
+
+    expect(positions).toEqual([
+      [52.48755504398891, 13.323539264493913],
+      [52.48755504398891, 13.323539264493913],
+    ]);
+    expect(geolocation).not.toHaveBeenCalled();
+    expect(
+      statusUpdates.some(
+        (messages) => messages[0] === "Fixed location: 52.48756, 13.32354",
+      ),
+    ).toBe(true);
+  });
+
+  it("returns to the browser's position once the fixed coordinates are cleared", async () => {
+    const geolocation = vi.fn((success: PositionCallback) =>
+      success({
+        coords: { latitude: 52.52, longitude: 13.405 },
+      } as GeolocationPosition),
+    );
+    vi.stubGlobal("navigator", {
+      geolocation: { getCurrentPosition: geolocation },
+    });
+    const positions: Array<[number, number]> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({ departures: [vbbDeparture()] })),
+    );
+    const poller = new OnTheRunPoller(
+      (latitude, longitude) => {
+        positions.push([latitude, longitude]);
+        return {
+          adapter: "vbb",
+          repository: {
+            getNearbyStations: async () => [
+              {
+                id: "900100014",
+                name: "U Märkisches Museum (Berlin)",
+                latitude,
+                longitude,
+                distanceMeters: 25,
+              },
+            ],
+          },
+        };
+      },
+      emptyCache(),
+      { radiusMeters: 100 },
+      { onUpdate: () => {}, onError: () => {} },
+      undefined,
+      [],
+      { attempts: 1, delayMs: 0 },
+    );
+    poller.setFixedLocation({
+      latitude: 52.48755504398891,
+      longitude: 13.323539264493913,
+    });
+
+    await poller.start();
+    poller.setFixedLocation(null);
+    await poller.refreshNow();
+    poller.stop();
+
+    expect(positions).toEqual([
+      [52.48755504398891, 13.323539264493913],
+      [52.52, 13.405],
+    ]);
+    expect(geolocation).toHaveBeenCalledTimes(1);
+  });
 });
 
 /** What one cycle rendered for a stop. */
