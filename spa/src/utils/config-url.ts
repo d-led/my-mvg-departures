@@ -70,7 +70,9 @@ export async function fetchToml(
   url: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<string> {
-  const response = await fetchImpl(url);
+  // GitHub raw URLs answer with cache-control: max-age=300; an edited gist
+  // should be picked up on the next page load, not five minutes later.
+  const response = await fetchImpl(url, { cache: "no-store" });
   if (!response.ok) {
     throw new Error(
       `Failed to fetch config from URL: ${response.status} ${response.statusText}`,

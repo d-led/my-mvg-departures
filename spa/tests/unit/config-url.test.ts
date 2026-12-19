@@ -87,7 +87,9 @@ describe("config-url", () => {
       fetchMock,
     );
 
-    expect(fetchMock).toHaveBeenCalledWith("https://example.com/config.toml");
+    expect(fetchMock).toHaveBeenCalledWith("https://example.com/config.toml", {
+      cache: "no-store",
+    });
     expect(result).toEqual({
       configUrl: "https://example.com/config.toml",
       toml: '[display]\ntitle = "Test"',
