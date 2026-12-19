@@ -45,6 +45,8 @@ exclude_transport_types = ["Express"]
 # Schwebebahn: one group per direction (the adapter strips the word "Schwebebahn")
 "->Vohwinkel" = ["Bahn W-Vohwinkel"]
 "->Oberbarmen" = ["Bahn W-Oberbarmen"]
+# S-Bahn: S7, S8 and S9
+"->S-Bahn" = ["S-Bahn"]
 # Regional trains in the Barmen direction (east)
 "->Barmen" = [
   "Wuppertal Oberbarmen",
