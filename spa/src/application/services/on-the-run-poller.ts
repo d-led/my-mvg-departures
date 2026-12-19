@@ -691,7 +691,7 @@ export class OnTheRunPoller {
     stopPosition?: string;
   }): string {
     if (entry.platform !== undefined) {
-      return `${entry.transportType} platform ${entry.platform}`;
+      return this.shortPlatformLabel(entry.transportType, entry.platform);
     }
     if (entry.stopPosition !== undefined) {
       return `${entry.transportType} stand ${entry.stopPosition}`;
@@ -728,8 +728,19 @@ export class OnTheRunPoller {
 
   private disambiguatePlaceLabel(place: PlaceSubStop): string {
     return place.rail
-      ? `${place.transportType} platform ${place.place}`
+      ? this.shortPlatformLabel(place.transportType, place.place)
       : `${place.label} (${place.transportType})`;
+  }
+
+  /** "U-Bahn platform 2" takes too much room in a header; "U-Pl. 2" fits. */
+  private shortPlatformLabel(transportType: string, platform: string): string {
+    if (transportType === "U-Bahn") {
+      return `U-Pl. ${platform}`;
+    }
+    if (transportType === "S-Bahn") {
+      return `S-Pl. ${platform}`;
+    }
+    return `${transportType} platform ${platform}`;
   }
 
   private placeSubStopKey(departure: Departure): string | null {
@@ -762,7 +773,9 @@ export class OnTheRunPoller {
 
   /**
    * VBB's platform numbers are per line family: a U-Bahn platform 1 and an
-   * S-Bahn platform 1 are different places, so the key keeps the mode.
+   * S-Bahn platform 1 are different places, so the key keeps the mode. The
+   * order keeps each mode's platforms together: U-Bahn, then S-Bahn, then the
+   * other rail, tram, bus and ferry.
    */
   private placeMode(transportType: string): {
     id: string;
@@ -771,29 +784,29 @@ export class OnTheRunPoller {
     rail: boolean;
   } {
     if (transportType === "Tram") {
-      return { id: "tram", label: "Tram", sortOrder: 1, rail: false };
+      return { id: "tram", label: "Tram", sortOrder: 3, rail: false };
     }
     if (transportType === "Bus" || transportType === "Regionalbus") {
       return {
         id: "bus",
         label: transportType === "Regionalbus" ? "Regional bus" : "Bus",
-        sortOrder: 2,
+        sortOrder: 4,
         rail: false,
       };
     }
     if (transportType === "Ferry") {
-      return { id: "ferry", label: "Ferry", sortOrder: 3, rail: false };
+      return { id: "ferry", label: "Ferry", sortOrder: 5, rail: false };
     }
     if (transportType === "U-Bahn") {
       return { id: "ubahn", label: "U-Bahn", sortOrder: 0, rail: true };
     }
     if (transportType === "S-Bahn") {
-      return { id: "sbahn", label: "S-Bahn", sortOrder: 0, rail: true };
+      return { id: "sbahn", label: "S-Bahn", sortOrder: 1, rail: true };
     }
     return {
       id: transportType.toLowerCase(),
       label: transportType,
-      sortOrder: 0,
+      sortOrder: 2,
       rail: true,
     };
   }

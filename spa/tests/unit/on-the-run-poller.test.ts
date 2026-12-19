@@ -654,11 +654,11 @@ describe("OnTheRunPoller progress", () => {
     poller.stop();
 
     expect(updates[0].groups.map((group) => group.stopName)).toEqual([
-      "S+U Frankfurter Allee (Berlin) (S-Bahn platform 1, 10 m)",
-      "S+U Frankfurter Allee (Berlin) (U-Bahn platform 1, 10 m)",
+      "S+U Frankfurter Allee (Berlin) (U-Pl. 1, 10 m)",
+      "S+U Frankfurter Allee (Berlin) (S-Pl. 1, 10 m)",
     ]);
     expect(updates[0].groups.map((group) => group.departures[0]?.line)).toEqual(
-      ["S85", "U5"],
+      ["U5", "S85"],
     );
   });
 
