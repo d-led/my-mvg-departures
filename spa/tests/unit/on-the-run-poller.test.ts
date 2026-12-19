@@ -603,21 +603,48 @@ describe("OnTheRunPoller progress", () => {
     );
   });
 
-  it("shows a nearby stop once when VBB returns the same departures for another stop id", async () => {
+  it("keeps every MVG nearby stop even when two serve the same route", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () =>
-        jsonResponse({
+      vi.fn(async () => jsonResponse(departuresFor(CHIEMGAUSTRASSE))),
+    );
+    const updates: PollCycleResult[] = [];
+
+    const poller = new OnTheRunPoller(
+      nearbySourceForStations(NEARBY_STATIONS, "mvg"),
+      emptyCache(),
+      { radiusMeters: 100, useAdapters: ["mvg"] },
+      { onUpdate: (result) => updates.push(result), onError: () => {} },
+      undefined,
+      [],
+      { attempts: 1, delayMs: 0 },
+    );
+
+    await poller.start();
+    poller.stop();
+
+    expect(updates[0].groups.map((group) => group.stopName)).toEqual([
+      "Chiemgaustr. (20 m)",
+      "Giesing (40 m)",
+    ]);
+  });
+
+  it("shows a nearby stop once when VBB returns the same routes for another stop id", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const stopId = new URL(url).pathname.split("/")[2];
+        return jsonResponse({
           departures: [
             vbbDeparture({
               direction: "Rudow",
-              platform: "1 (U7)",
+              platform: stopId === "900043172" ? "1 (U7)" : "1 (U7), track 2",
               line: "U7",
               product: "subway",
             }),
           ],
-        }),
-      ),
+        });
+      }),
     );
     const updates: PollCycleResult[] = [];
     const stops: NearbyStation[] = [

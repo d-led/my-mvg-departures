@@ -213,6 +213,7 @@ export class OnTheRunPoller {
     const orderedStopConfigs: StopConfiguration[] = [];
     const failures: StopFetchFailure[] = [];
     const seenDepartureSets = new Set<string>();
+    const foldsDuplicateRoutes = foldsDuplicateNearbyRoutes(nearby.adapter);
 
     this.progress.begin(stationsInRange.length);
 
@@ -229,15 +230,15 @@ export class OnTheRunPoller {
           departures,
           this.config.excludeTransportTypes,
         );
-        const signature = departureSignature(includedDepartures);
-        if (includedDepartures.length > 0 && seenDepartureSets.has(signature)) {
-          console.log(
-            `[${this.pollerId}] Skipping ${station.name}: a nearer stop returned the same departures`,
-          );
-          this.progress.settle(true);
-          continue;
-        }
-        if (includedDepartures.length > 0) {
+        if (foldsDuplicateRoutes && includedDepartures.length > 0) {
+          const signature = departureSignature(includedDepartures);
+          if (seenDepartureSets.has(signature)) {
+            console.log(
+              `[${this.pollerId}] Skipping ${station.name}: a nearer stop returned the same routes`,
+            );
+            this.progress.settle(true);
+            continue;
+          }
           seenDepartureSets.add(signature);
         }
 
@@ -941,25 +942,28 @@ function messageOf(error: unknown): string {
 }
 
 /**
- * Identifies one stop's departure list. VBB answers several nearby stop ids of
- * the same station with the same departures; the second copy would repeat every
- * row under another header, so a cycle shows each departure set once.
+ * VBB and the official BVG search answer several nearby stop ids of the same
+ * station with the same routes; platform labels and a minute's difference at a
+ * different stand are aliases of that station, not another stop to show twice.
+ * MVG and VRR return one entry per physical stop, so their nearby stops stay.
  */
+function foldsDuplicateNearbyRoutes(adapter: string): boolean {
+  return adapter === "vbb" || adapter === "bvg";
+}
+
+/** Identifies one stop's service set for the VBB/BVG duplicate-route check. */
 function departureSignature(departures: Departure[]): string {
-  return departures
-    .map((departure) =>
+  const routes = new Set(
+    departures.map((departure) =>
       [
         departure.transportType,
         departure.line,
         departure.destination,
-        departure.time.getTime(),
-        departure.platform ?? "",
-        departure.stopPosition ?? "",
         departure.stopPointGlobalId ?? "",
       ].join("|"),
-    )
-    .sort()
-    .join(";");
+    ),
+  );
+  return [...routes].sort().join(";");
 }
 
 /**
