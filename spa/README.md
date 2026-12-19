@@ -78,6 +78,14 @@ show_ungrouped = true
 radius_meters = 100
 ```
 
+A stop can be narrowed to one rail platform or one bus/tram stand with
+`platform_filter = 2` or `stop_position_filter = 2`. The filter runs before the
+direction headings, so it also trims the ungrouped "rest" rows; several stop
+blocks may point at the same `station_id` to sort the board by platform and
+stand (see [`configs/berlin-berliner-strasse.toml`](configs/berlin-berliner-strasse.toml)).
+Without a filter, `platform_filter_routes` keeps only the named lines; with one,
+the named lines get the platform filter and the rest pass through.
+
 There is no default stop list beside the routes, and no `[api]`, `[inky]` or `[server]`
 table: those belong to the server versions and are ignored here. See
 [`config.example.toml`](config.example.toml) for a complete example.
@@ -111,7 +119,7 @@ stop name is typed, and write `api_provider` for VBB, BVG and VRR stops; MVG sta
 the default and writes no line. The departure monitor and the map-link coordinate
 lookup follow the same provider.
 
-### Examples: six cities, eight samples
+### Examples: six cities, nine samples
 
 Every sample opens preconfigured on GitHub Pages from its raw file on `main`, so
 each link loads the latest version. All samples include the **Next to me** page
@@ -125,6 +133,7 @@ with a 250 m radius.
 | Nuremberg | Nürnberg Hbf        | MVG | [Open Nürnberg Hbf](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/nuernberg-hauptbahnhof.toml)                   |
 | Erlangen  | Erlangen Hbf        | MVG | [Open Erlangen Hbf](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/erlangen-hauptbahnhof.toml)                    |
 | Berlin    | Alexanderplatz      | VBB | [Open Berlin Alexanderplatz](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/berlin-alexanderplatz.toml)           |
+| Berlin    | Berliner Straße     | VBB | [Open Berlin Berliner Straße](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/berlin-berliner-strasse.toml)        |
 | Berlin    | Zoologischer Garten | VBB | [Open Berlin Zoologischer Garten](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/berlin-zoologischer-garten.toml) |
 | Wuppertal | Hauptbahnhof        | VRR | [Open Wuppertal Hauptbahnhof](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/wuppertal-hauptbahnhof.toml)         |
 
@@ -163,7 +172,17 @@ The pin overrides the browser position on every poll until the locator button
 Google Maps' Plus Codes (like `F8QF+2C Berlin`) are not parsed; copy the
 latitude/longitude pair instead.
 
-[Open the Berlin sample on the "Next to me" page at a fixed position](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/berlin-alexanderplatz.toml&coord=52.48755504398891,13.323539264493913#on-the-run)
+| City      | Sample              | Fixed GPS link                                                                                                                                                                                                                      |
+| --------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Munich    | Giesing             | [Open Giesing fixed](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/config.example.toml&coord=48.110861,11.595247#on-the-run)                                 |
+| Munich    | Münchner Freiheit   | [Open Münchner Freiheit fixed](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/muenchen-muenchner-freiheit.toml&coord=48.161962,11.586497#on-the-run)  |
+| Augsburg  | Augsburg Hbf        | [Open Augsburg Hbf fixed](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/augsburg-hauptbahnhof.toml&coord=48.365441,10.885569#on-the-run)             |
+| Nuremberg | Nürnberg Hbf        | [Open Nürnberg Hbf fixed](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/nuernberg-hauptbahnhof.toml&coord=49.445615,11.082992#on-the-run)            |
+| Erlangen  | Erlangen Hbf        | [Open Erlangen Hbf fixed](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/erlangen-hauptbahnhof.toml&coord=49.595542,11.000587#on-the-run)             |
+| Berlin    | Alexanderplatz      | [Open Berlin Alexanderplatz fixed](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/berlin-alexanderplatz.toml&coord=52.521508,13.411267#on-the-run)    |
+| Berlin    | Berliner Straße     | [Open Berlin Berliner Straße fixed](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/berlin-berliner-strasse.toml&coord=52.487044,13.331353#on-the-run) |
+| Berlin    | Zoologischer Garten | [Open Berlin Zoo fixed](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/berlin-zoologischer-garten.toml&coord=52.506919,13.332711#on-the-run)          |
+| Wuppertal | Hauptbahnhof        | [Open Wuppertal Hbf fixed](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/wuppertal-hauptbahnhof.toml&coord=51.255080,7.149323#on-the-run)            |
 
 > **💡 Tip**: Use this SPA version to generate and test your TOML configuration, then copy the route and stop tables to the server-side or Inky versions for deployment!
 

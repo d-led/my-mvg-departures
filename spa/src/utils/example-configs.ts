@@ -28,6 +28,10 @@ export const EXAMPLE_CONFIGS: readonly ExampleConfig[] = [
     file: "./configs/berlin-alexanderplatz.toml",
   },
   {
+    label: "Berlin Berliner Straße",
+    file: "./configs/berlin-berliner-strasse.toml",
+  },
+  {
     label: "Berlin Zoologischer Garten",
     file: "./configs/berlin-zoologischer-garten.toml",
   },

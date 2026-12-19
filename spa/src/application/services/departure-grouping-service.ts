@@ -247,37 +247,40 @@ export class DepartureGroupingService {
     stopConfig: StopConfiguration,
   ): Departure[] {
     const platformFilterRoutes = stopConfig.platformFilterRoutes ?? [];
+    let filtered = departures;
 
     // When only platform_filter_routes is set (no platform_filter): whitelist by line
     if (stopConfig.platformFilter === undefined) {
-      if (platformFilterRoutes.length === 0) {
-        return departures;
+      if (platformFilterRoutes.length > 0) {
+        filtered = filtered.filter((d) =>
+          platformFilterRoutes.includes(d.line),
+        );
       }
-      return departures.filter((d) => platformFilterRoutes.includes(d.line));
+    } else {
+      // When platform_filter is set: filter by platform, with
+      // platform_filter_routes narrowing which routes the platform filter applies to.
+      const platformFilter = String(stopConfig.platformFilter);
+      filtered = filtered.filter((d) => {
+        if (
+          platformFilterRoutes.length > 0 &&
+          !platformFilterRoutes.includes(d.line)
+        ) {
+          return true; // Don't apply platform filter to routes not in list
+        }
+        return d.platform !== null && String(d.platform) === platformFilter;
+      });
     }
 
-    // When platform_filter is set: filter by platform, with platform_filter_routes
-    // narrowing which routes the platform filter applies to
-    const platformFilter = stopConfig.platformFilter;
-
-    return departures.filter((d) => {
-      if (
-        platformFilterRoutes.length > 0 &&
-        !platformFilterRoutes.includes(d.line)
-      ) {
-        return true; // Don't apply platform filter to routes not in list
-      }
-
-      if (d.platform === null) {
-        return false;
-      }
-
-      const platformStr = String(d.platform);
-      return (
-        platformStr === String(platformFilter) ||
-        platformStr.includes(String(platformFilter))
+    if (stopConfig.stopPositionFilter !== undefined) {
+      const stopPositionFilter = String(stopConfig.stopPositionFilter);
+      filtered = filtered.filter(
+        (d) =>
+          d.stopPosition !== null &&
+          String(d.stopPosition) === stopPositionFilter,
       );
-    });
+    }
+
+    return filtered;
   }
 
   private filterByLeeway(

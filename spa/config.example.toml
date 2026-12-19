@@ -151,9 +151,11 @@ show_ungrouped = true
 # The "Next to me" screen, driven by the browser's location
 [[on_the_run]]
 radius_meters = 250
-max_departures_per_stop = 8
+max_departures_per_stop = 4
 max_departures_per_route = 2
 refresh_interval_seconds = 20
+# Split a big stop into its platforms and stands, sorted by platform.
+smart_sub_stops = true
 # Which API finds the stops around you, and therefore answers for their
 # departures: "mvg" in Munich, "vbb" in Berlin/Brandenburg. Omit it (or use
 # "auto") to pick by the position: Brandenburg/Berlin uses vbb, Bavaria uses mvg.

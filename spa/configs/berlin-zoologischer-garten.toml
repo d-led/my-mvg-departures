@@ -1,8 +1,8 @@
 # Berlin Zoologischer Garten - SPA sample configuration
 #
-# A platform-filtered Berlin stop: only platform 9 is shown, and the 249 bus is
-# called out as its own group. Berlin stops read the VBB API, hence
-# `api_provider = "vbb"`.
+# A curated Berlin stop: U-Bahn, S-Bahn, buses and regional trains, three rows
+# each so the whole board fits a phone screen. Berlin stops read the VBB API,
+# hence `api_provider = "vbb"`.
 #
 # Open it in the config dialog (Examples -> Berlin Zoologischer Garten) or share it:
 #   https://d-led.github.io/my-mvg-departures/
@@ -13,8 +13,10 @@
 title = "Berlin Zoologischer Garten"
 theme = "auto"
 refresh_interval_seconds = 30
-fill_vertical_space = false
+fill_vertical_space = true
+font_scaling_factor_when_filling = 0.92
 random_header_colors = true
+header_background_brightness = 1.0
 
 [[routes]]
 path = "/"
@@ -24,24 +26,26 @@ path = "/"
 station_id = "900023201" # S+U Zoologischer Garten Bhf
 station_name = "Zoologischer Garten"
 api_provider = "vbb"
-max_departures_per_stop = 15
-max_departures_per_route = 3
-max_departures_fetch = 160
-fetch_max_minutes_in_advance = 120
-departure_leeway_minutes = 15
-platform_filter = 9
-platform_filter_routes = ["249"]
+max_departures_per_stop = 3
+max_departures_per_route = 1
 show_ungrouped = false
 
 [routes.stops.direction_mappings]
-"->Berliner Str." = ["U9 S+U Bundesplatz"]
-"->Uhlandstr." = ["249"]
+"->U-Bahn" = ["U-Bahn"]
+"->S-Bahn" = ["S-Bahn"]
+"->Bus" = ["Bus"]
+"->Regional" = [
+  "Regional",
+  "Express",
+]
 
-# The "Next to me" page: the stops around you, read from the VBB API
+# The "Next to me" page: the stops around you, read from the VBB API.
+# The Zoo returns several nearby stop ids, so keep one group per stop.
 [[on_the_run]]
 radius_meters = 250
-max_departures_per_stop = 8
-max_departures_per_route = 2
+max_departures_per_stop = 2
+max_departures_per_route = 1
 refresh_interval_seconds = 20
+smart_sub_stops = false
 use_adapters = ["vbb"]
 random_header_colors = true

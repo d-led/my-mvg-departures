@@ -11,8 +11,9 @@ export interface StopConfiguration {
   ungroupedTitle?: string;
   excludeDestinations?: string[];
   directionMappings?: Record<string, string[]>;
-  platformFilter?: number;
+  platformFilter?: number | string;
   platformFilterRoutes?: string[];
+  stopPositionFilter?: number | string;
   apiProvider?: string;
   randomHeaderColors?: boolean;
   headerBackgroundBrightness?: number;
@@ -37,6 +38,7 @@ export function createStopConfiguration(
     directionMappings: data.directionMappings ?? {},
     platformFilter: data.platformFilter,
     platformFilterRoutes: data.platformFilterRoutes ?? [],
+    stopPositionFilter: data.stopPositionFilter,
     apiProvider: data.apiProvider ?? "mvg",
     // Don't default randomHeaderColors to false - undefined means inherit from route display config
     // This matches Python: random_header_colors: bool | None = None

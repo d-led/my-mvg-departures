@@ -204,6 +204,142 @@ describe("DepartureGroupingService", () => {
       expect(allDepartures).toHaveLength(0);
     });
 
+    it("filters by the bus or tram stand when the departure has no rail platform", () => {
+      const now = new Date();
+      const departures = [
+        createDeparture({
+          time: new Date(now.getTime() + 300000),
+          plannedTime: new Date(now.getTime() + 300000),
+          line: "143",
+          destination: "Neu-Westend, Brixplatz",
+          transportType: "Bus",
+          stopPosition: "7",
+        }),
+        createDeparture({
+          time: new Date(now.getTime() + 600000),
+          plannedTime: new Date(now.getTime() + 600000),
+          line: "M43",
+          destination: "S Ostkreuz",
+          transportType: "Bus",
+          stopPosition: "2",
+        }),
+      ];
+      const stopConfig = createStopConfiguration({
+        stationId: "900044201",
+        stationName: "U Berliner Str.",
+        stopPositionFilter: 7,
+        showUngrouped: true,
+      });
+      const platformConfig = createStopConfiguration({
+        stationId: "900044201",
+        stationName: "U Berliner Str.",
+        platformFilter: 7,
+        showUngrouped: true,
+      });
+
+      const groups = service.groupDepartures(departures, stopConfig);
+      const platformGroups = service.groupDepartures(
+        departures,
+        platformConfig,
+      );
+
+      expect(groups.flatMap((g) => g.departures).map((d) => d.line)).toEqual([
+        "143",
+      ]);
+      expect(platformGroups).toEqual([]);
+    });
+
+    it("matches string platform labels and whole values only", () => {
+      const now = new Date();
+      const departures = [
+        createDeparture({
+          time: new Date(now.getTime() + 300000),
+          plannedTime: new Date(now.getTime() + 300000),
+          line: "Schwebebahn",
+          destination: "W-Oberbarmen Bf",
+          transportType: "Bahn",
+          platform: "S1",
+        }),
+        createDeparture({
+          time: new Date(now.getTime() + 600000),
+          plannedTime: new Date(now.getTime() + 600000),
+          line: "S8",
+          destination: "Wuppertal Oberbarmen",
+          transportType: "S-Bahn",
+          platform: "1",
+        }),
+        createDeparture({
+          time: new Date(now.getTime() + 900000),
+          plannedTime: new Date(now.getTime() + 900000),
+          line: "RE4",
+          destination: "Dortmund Hbf",
+          transportType: "Regional",
+          platform: "11",
+        }),
+      ];
+
+      const schwebebahn = service.groupDepartures(
+        departures,
+        createStopConfiguration({
+          stationId: "de:05124:11376",
+          stationName: "Wuppertal Hbf",
+          platformFilter: "S1",
+          showUngrouped: true,
+        }),
+      );
+      const platformOne = service.groupDepartures(
+        departures,
+        createStopConfiguration({
+          stationId: "de:05124:11376",
+          stationName: "Wuppertal Hbf",
+          platformFilter: 1,
+          showUngrouped: true,
+        }),
+      );
+
+      expect(
+        schwebebahn.flatMap((g) => g.departures).map((d) => d.line),
+      ).toEqual(["Schwebebahn"]);
+      expect(
+        platformOne.flatMap((g) => g.departures).map((d) => d.line),
+      ).toEqual(["S8"]);
+    });
+
+    it("applies the platform filter to the rest group as well", () => {
+      const now = new Date();
+      const departures = [
+        createDeparture({
+          time: new Date(now.getTime() + 300000),
+          plannedTime: new Date(now.getTime() + 300000),
+          line: "U7",
+          destination: "Rudow",
+          transportType: "U-Bahn",
+          platform: "1",
+        }),
+        createDeparture({
+          time: new Date(now.getTime() + 600000),
+          plannedTime: new Date(now.getTime() + 600000),
+          line: "U7",
+          destination: "Rathaus Spandau",
+          transportType: "U-Bahn",
+          platform: "2",
+        }),
+      ];
+      const stopConfig = createStopConfiguration({
+        stationId: "900044201",
+        stationName: "U Berliner Str.",
+        platformFilter: 1,
+        directionMappings: { "->Rudow": ["U7 Rudow"] },
+        showUngrouped: true,
+        ungroupedTitle: "Rest",
+      });
+
+      const groups = service.groupDepartures(departures, stopConfig);
+
+      expect(groups.map((g) => g.directionName)).toEqual(["->Rudow"]);
+      expect(groups.flatMap((g) => g.departures)).toHaveLength(1);
+    });
+
     it("with platform_filter set: routes not in platform_filter_routes bypass platform check", () => {
       const now = new Date();
       const departures = [

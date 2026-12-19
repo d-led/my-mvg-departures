@@ -39,8 +39,23 @@ export interface OnTheRunPollerCallbacks {
 }
 
 interface SubStopInfo {
-  stopPointId: string;
   label: string;
+  sortOrder: number;
+  sortPlace: string;
+  stopPointId?: string;
+  placeKey?: string;
+}
+
+interface StopPlan {
+  config: StopConfiguration;
+  departures: Departure[];
+}
+
+interface PlaceSubStop {
+  label: string;
+  placeKey: string;
+  sortOrder: number;
+  place: string;
 }
 
 interface GeoPosition {
@@ -212,35 +227,23 @@ export class OnTheRunPoller {
           : [];
 
         const useSubStops = subStops.length > 1;
-        const stopConfigs = this.buildStopConfigsForStation(
+        const stopPlans = this.buildStopPlansForStation(
           station,
           baseStopConfig,
+          departures,
           subStops,
           useSubStops,
         );
-        orderedStopConfigs.push(...stopConfigs);
+        orderedStopConfigs.push(...stopPlans.map((plan) => plan.config));
 
-        const excludedStopPoints = useSubStops
-          ? new Set(subStops.map((subStop) => subStop.stopPointId))
-          : new Set<string>();
-        const baseDepartures = useSubStops
-          ? departures.filter(
-              (departure) =>
-                !excludedStopPoints.has(departure.stopPointGlobalId ?? ""),
-            )
-          : departures;
-        if (useSubStops && baseDepartures.length === 0) {
+        if (useSubStops && stopPlans[0].departures.length === 0) {
           suppressEmptyStopHeaders.add(baseStopConfig.stationId);
         }
 
         const stationGroups: GroupedDepartures[] = [];
-        for (const stopConfig of stopConfigs) {
-          const departuresForStop =
-            stopConfig.stationId === baseStopConfig.stationId
-              ? baseDepartures
-              : departures;
+        for (const plan of stopPlans) {
           stationGroups.push(
-            ...groupingService.groupDepartures(departuresForStop, stopConfig),
+            ...groupingService.groupDepartures(plan.departures, plan.config),
           );
         }
         this.lastKnown.remember(station.id, stationGroups);
@@ -383,51 +386,93 @@ export class OnTheRunPoller {
     });
   }
 
-  private buildStopConfigsForStation(
+  private buildStopPlansForStation(
     station: NearbyStation,
     baseStopConfig: StopConfiguration,
+    departures: Departure[],
     subStops: SubStopInfo[],
     useSubStops: boolean,
-  ): StopConfiguration[] {
-    const stopConfigs: StopConfiguration[] = [];
+  ): StopPlan[] {
     // MVG departures API returns stopPointGlobalId but no coordinates; use station distance only.
     const baseStopName = useSubStops
       ? `${station.name}${this.formatLabelAndDistance("rest", station.distanceMeters)}`
       : `${station.name}${this.formatLabelAndDistance(undefined, station.distanceMeters)}`;
-
-    stopConfigs.push(
-      createStopConfiguration({
+    const basePlan: StopPlan = {
+      config: createStopConfiguration({
         ...baseStopConfig,
         stationName: baseStopName,
       }),
-    );
+      departures,
+    };
 
     if (!useSubStops) {
-      return stopConfigs;
+      return [basePlan];
     }
 
     const sortedSubStops = [...subStops].sort((a, b) =>
-      this.compareSubStopLabels(a.label, b.label),
+      this.compareSubStops(a, b),
     );
 
-    for (const subStop of sortedSubStops) {
-      const configuredUngroupedTitle = this.resolveSubStopUngroupedTitle(
-        subStop.stopPointId,
+    if (sortedSubStops.every((subStop) => subStop.stopPointId !== undefined)) {
+      const excludedStopPoints = new Set(
+        sortedSubStops.map((subStop) => subStop.stopPointId!),
       );
-      stopConfigs.push(
-        createStopConfiguration({
-          stationId: subStop.stopPointId,
+      const baseDepartures = departures.filter(
+        (departure) =>
+          !excludedStopPoints.has(departure.stopPointGlobalId ?? ""),
+      );
+      return [
+        { ...basePlan, departures: baseDepartures },
+        ...sortedSubStops.map((subStop) => {
+          const configuredUngroupedTitle = this.resolveSubStopUngroupedTitle(
+            subStop.stopPointId!,
+          );
+          return {
+            config: createStopConfiguration({
+              stationId: subStop.stopPointId!,
+              stationName: `${station.name}${this.formatLabelAndDistance(subStop.label, station.distanceMeters)}`,
+              maxDeparturesPerStop: this.config.maxDeparturesPerStop,
+              maxDeparturesPerRoute: this.config.maxDeparturesPerRoute,
+              showUngrouped: true,
+              ungroupedTitle: configuredUngroupedTitle ?? "",
+              apiProvider: baseStopConfig.apiProvider,
+            }),
+            departures,
+          };
+        }),
+      ];
+    }
+
+    return [
+      {
+        ...basePlan,
+        departures: departures.filter(
+          (departure) => this.placeSubStopKey(departure) === null,
+        ),
+      },
+      ...sortedSubStops.map((subStop) => ({
+        config: createStopConfiguration({
+          stationId: baseStopConfig.stationId,
           stationName: `${station.name}${this.formatLabelAndDistance(subStop.label, station.distanceMeters)}`,
           maxDeparturesPerStop: this.config.maxDeparturesPerStop,
           maxDeparturesPerRoute: this.config.maxDeparturesPerRoute,
           showUngrouped: true,
-          ungroupedTitle: configuredUngroupedTitle ?? "",
+          ungroupedTitle: "",
           apiProvider: baseStopConfig.apiProvider,
         }),
-      );
-    }
+        departures: departures.filter(
+          (departure) => this.placeSubStopKey(departure) === subStop.placeKey,
+        ),
+      })),
+    ];
+  }
 
-    return stopConfigs;
+  private compareSubStops(a: SubStopInfo, b: SubStopInfo): number {
+    return (
+      a.sortOrder - b.sortOrder ||
+      this.compareSubStopLabels(a.sortPlace, b.sortPlace) ||
+      a.label.localeCompare(b.label)
+    );
   }
 
   private compareSubStopLabels(a: string, b: string): number {
@@ -517,7 +562,23 @@ export class OnTheRunPoller {
   }
 
   private deriveSubStops(departures: Departure[]): SubStopInfo[] {
-    const subStops = new Map<string, Set<string>>();
+    const stopPoints = this.deriveStopPointSubStops(departures);
+    if (stopPoints.length > 0) {
+      return stopPoints;
+    }
+    return this.derivePlaceSubStops(departures);
+  }
+
+  /** MVG-style sub-stops, identified by the API's stopPointGlobalId. */
+  private deriveStopPointSubStops(departures: Departure[]): SubStopInfo[] {
+    const subStops = new Map<
+      string,
+      {
+        platforms: Set<string>;
+        stopPositions: Set<string>;
+        transportTypes: Set<string>;
+      }
+    >();
 
     for (const departure of departures) {
       const stopPointId = departure.stopPointGlobalId;
@@ -525,19 +586,154 @@ export class OnTheRunPoller {
         continue;
       }
       if (!subStops.has(stopPointId)) {
-        subStops.set(stopPointId, new Set());
+        subStops.set(stopPointId, {
+          platforms: new Set(),
+          stopPositions: new Set(),
+          transportTypes: new Set(),
+        });
       }
+      const entry = subStops.get(stopPointId)!;
       if (departure.platform) {
-        subStops.get(stopPointId)!.add(departure.platform);
+        entry.platforms.add(departure.platform);
+      }
+      if (departure.stopPosition) {
+        entry.stopPositions.add(departure.stopPosition);
+      }
+      if (departure.transportType) {
+        entry.transportTypes.add(departure.transportType);
       }
     }
 
-    return Array.from(subStops.entries()).map(([stopPointId, platforms]) => {
-      const platformLabel =
-        platforms.size === 1 ? Array.from(platforms)[0] : null;
-      const label = platformLabel ?? this.extractStopNumber(stopPointId);
-      return { stopPointId, label };
-    });
+    const entries = Array.from(subStops.entries()).map(
+      ([stopPointId, entry]) => {
+        const transportType =
+          entry.transportTypes.values().next().value ?? "Stop";
+        const platform =
+          entry.platforms.size === 1
+            ? entry.platforms.values().next().value
+            : undefined;
+        const stopPosition =
+          entry.stopPositions.size === 1
+            ? entry.stopPositions.values().next().value
+            : undefined;
+        const modeOrder = this.placeMode(transportType).sortOrder;
+        const sortPlace =
+          platform ?? stopPosition ?? this.extractStopNumber(stopPointId);
+        const label =
+          platform !== undefined
+            ? `Platform ${platform}`
+            : stopPosition !== undefined
+              ? `${transportType} stand ${stopPosition}`
+              : this.extractStopNumber(stopPointId);
+        return {
+          stopPointId,
+          label,
+          sortOrder: modeOrder,
+          sortPlace,
+          transportType,
+          platform,
+          stopPosition,
+        };
+      },
+    );
+
+    const labelCounts = new Map<string, number>();
+    for (const entry of entries) {
+      labelCounts.set(entry.label, (labelCounts.get(entry.label) ?? 0) + 1);
+    }
+
+    return entries.map((entry) => ({
+      stopPointId: entry.stopPointId,
+      label:
+        (labelCounts.get(entry.label) ?? 0) > 1
+          ? this.disambiguateStopPointLabel(entry)
+          : entry.label,
+      sortOrder: entry.sortOrder,
+      sortPlace: entry.sortPlace,
+    }));
+  }
+
+  private disambiguateStopPointLabel(entry: {
+    label: string;
+    stopPointId: string;
+    transportType: string;
+    platform?: string;
+    stopPosition?: string;
+  }): string {
+    if (entry.platform !== undefined) {
+      return `${entry.transportType} platform ${entry.platform}`;
+    }
+    if (entry.stopPosition !== undefined) {
+      return `${entry.transportType} stand ${entry.stopPosition}`;
+    }
+    return `${entry.label} (${this.extractStopNumber(entry.stopPointId)})`;
+  }
+
+  /** VBB/VRR-style sub-stops: rail platforms, then tram and bus stands. */
+  private derivePlaceSubStops(departures: Departure[]): SubStopInfo[] {
+    const places = new Map<string, PlaceSubStop>();
+
+    for (const departure of departures) {
+      const place = this.placeSubStop(departure);
+      if (place && !places.has(place.placeKey)) {
+        places.set(place.placeKey, place);
+      }
+    }
+
+    return Array.from(places.values()).map((place) => ({
+      label: place.label,
+      placeKey: place.placeKey,
+      sortOrder: place.sortOrder,
+      sortPlace: place.place,
+    }));
+  }
+
+  private placeSubStopKey(departure: Departure): string | null {
+    return this.placeSubStop(departure)?.placeKey ?? null;
+  }
+
+  private placeSubStop(departure: Departure): PlaceSubStop | null {
+    const platform = departure.platform?.trim() ?? "";
+    const stopPosition = departure.stopPosition?.trim() ?? "";
+    const place = platform || stopPosition;
+    if (!place) {
+      return null;
+    }
+
+    const mode = this.placeMode(departure.transportType);
+    const label =
+      mode.id === "rail"
+        ? `Platform ${place}`
+        : mode.id === "ferry"
+          ? `Ferry ${place}`
+          : `${mode.label} stand ${place}`;
+    return {
+      label,
+      sortOrder: mode.sortOrder,
+      place,
+      placeKey: `${mode.id}:${place}`,
+    };
+  }
+
+  private placeMode(transportType: string): {
+    id: string;
+    label: string;
+    sortOrder: number;
+  } {
+    if (transportType === "Tram") {
+      return { id: "tram", label: "Tram", sortOrder: 1 };
+    }
+    if (transportType === "Bus" || transportType === "Regionalbus") {
+      return {
+        id: "bus",
+        label: transportType === "Regionalbus" ? "Regional bus" : "Bus",
+        sortOrder: 2,
+      };
+    }
+    if (transportType === "Ferry") {
+      return { id: "ferry", label: "Ferry", sortOrder: 3 };
+    }
+    return { id: "rail", label: transportType, sortOrder: 0 };
   }
 
   private isStopPointId(stationId: string): boolean {

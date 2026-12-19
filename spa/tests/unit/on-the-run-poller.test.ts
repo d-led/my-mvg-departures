@@ -522,6 +522,86 @@ describe("OnTheRunPoller progress", () => {
     ]);
     expect(geolocation).toHaveBeenCalledTimes(1);
   });
+
+  it("splits a Berlin stop into platforms first, then bus stands", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({
+          departures: [
+            vbbDeparture({
+              direction: "Rudow",
+              platform: "1 (U7)",
+              line: "U7",
+              product: "subway",
+            }),
+            vbbDeparture({
+              direction: "Osloer Str.",
+              platform: "2 (U9)",
+              line: "U9",
+              product: "subway",
+            }),
+            vbbDeparture({
+              direction: "S Ostkreuz",
+              platform: "Pos. 7",
+              line: "M43",
+              product: "bus",
+            }),
+            vbbDeparture({
+              direction: "Neu-Westend",
+              platform: "Pos. 2",
+              line: "143",
+              product: "bus",
+            }),
+          ],
+        }),
+      ),
+    );
+    const updates: PollCycleResult[] = [];
+    const errors: Error[] = [];
+    const stop: NearbyStation = {
+      id: "900044201",
+      name: "U Berliner Str. (Berlin)",
+      latitude: 52.487044,
+      longitude: 13.331353,
+      distanceMeters: 10,
+    };
+
+    const poller = new OnTheRunPoller(
+      nearbySourceForStations([stop], "vbb"),
+      emptyCache(),
+      {
+        radiusMeters: 100,
+        smartSubStops: true,
+        maxDeparturesPerStop: 2,
+        maxDeparturesPerRoute: 2,
+      },
+      {
+        onUpdate: (result) => updates.push(result),
+        onError: (error) => errors.push(error),
+      },
+      undefined,
+      [],
+      { attempts: 1, delayMs: 0 },
+    );
+    poller.setFixedLocation({ latitude: 52.487044, longitude: 13.331353 });
+
+    await poller.start();
+    poller.stop();
+
+    expect(errors).toEqual([]);
+    expect(updates[0].failures).toEqual([]);
+    expect(updates[0].successCount).toBe(1);
+    expect(updates[0].groups.map((group) => group.stopName)).toEqual([
+      "U Berliner Str. (Berlin) (Platform 1, 10 m)",
+      "U Berliner Str. (Berlin) (Platform 2, 10 m)",
+      "U Berliner Str. (Berlin) (Bus stand 2, 10 m)",
+      "U Berliner Str. (Berlin) (Bus stand 7, 10 m)",
+    ]);
+    expect(updates[0].groups.map((group) => group.departures[0]?.line)).toEqual(
+      ["U7", "U9", "143", "M43"],
+    );
+  });
 });
 
 /** What one cycle rendered for a stop. */
@@ -530,15 +610,25 @@ function groupsOf(result: PollCycleResult, stationId: string) {
 }
 
 /** A departure as the VBB API answers it, so the VBB adapter is the one used. */
-function vbbDeparture() {
+function vbbDeparture({
+  direction = "Hermannstr.",
+  platform = "2",
+  line = "U8",
+  product = "subway",
+}: {
+  direction?: string;
+  platform?: string;
+  line?: string;
+  product?: string;
+} = {}) {
   const time = new Date(Date.now() + 5 * 60_000).toISOString();
   return {
     when: time,
     plannedWhen: time,
-    direction: "Hermannstr.",
-    platform: "2",
+    direction,
+    platform,
     cancelled: false,
     realtime: true,
-    line: { name: "U8", product: "subway" },
+    line: { name: line, product },
   };
 }

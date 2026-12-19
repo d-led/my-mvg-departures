@@ -43,8 +43,9 @@ export interface TomlStopData {
   ungrouped_title?: string;
   exclude_destinations?: string[];
   direction_mappings?: Record<string, string | string[]>;
-  platform_filter?: number;
+  platform_filter?: number | string;
   platform_filter_routes?: string[];
+  stop_position_filter?: number | string;
   api_provider?: string;
   random_header_colors?: boolean;
   header_background_brightness?: number;

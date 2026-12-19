@@ -190,6 +190,7 @@ export class ConfigParser {
               : undefined,
           platformFilter: stop.platform_filter,
           platformFilterRoutes: stop.platform_filter_routes,
+          stopPositionFilter: stop.stop_position_filter,
           apiProvider: stop.api_provider,
           randomHeaderColors: stop.random_header_colors,
           headerBackgroundBrightness: stop.header_background_brightness,

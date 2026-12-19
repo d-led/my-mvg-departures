@@ -13,15 +13,10 @@
 title = "Wuppertal Hauptbahnhof"
 theme = "auto"
 refresh_interval_seconds = 30
-fill_vertical_space = false
+fill_vertical_space = true
+font_scaling_factor_when_filling = 0.92
 random_header_colors = true
-font_size_route_number = "3.5rem"
-font_size_destination = "3rem"
-font_size_platform = "2.25rem"
-font_size_time = "3.5rem"
-font_size_stop_header = "2.5rem"
-font_size_direction_header = "2rem"
-font_size_status_header = "1.5rem"
+header_background_brightness = 1.0
 
 [[routes]]
 path = "/"
@@ -31,29 +26,33 @@ path = "/"
 station_id = "de:05124:11376" # Wuppertal Hbf
 station_name = "Wuppertal Hbf"
 api_provider = "vrr"
-max_departures_per_stop = 12
+max_departures_per_stop = 4
 max_departures_per_route = 2
-show_ungrouped = true
-ungrouped_title = "Weitere Abfahrten"
+show_ungrouped = false
+exclude_destinations = ["Express"]
 
 [routes.stops.direction_mappings]
-"->Schwebebahn" = ["Schwebebahn"]
-"->Oberbarmen / Vohwinkel" = [
-  "W-Oberbarmen",
-  "W-Vohwinkel",
+# Schwebebahn: one group per direction
+"->Vohwinkel" = ["Schwebebahn W-Vohwinkel"]
+"->Oberbarmen" = ["Schwebebahn W-Oberbarmen"]
+# Regional trains in the Barmen direction (east)
+"->Barmen" = [
+  "Wuppertal Oberbarmen",
+  "Hagen Hbf",
+  "Hamm (Westf.) Hbf",
+  "Münster (Westf) Hbf",
+  "Dortmund Hbf",
 ]
+# Buses: at most two per line, four rows in total
 "->Busse" = ["Bus"]
-"->Fern- und Regionalzüge" = [
-  "Express",
-  "Regional",
-  "S-Bahn",
-]
 
-# The "Next to me" page: the stops around you, read from the VRR API
+# The "Next to me" page: the stops around you, read from the VRR API.
+# One group per nearby stop, four rows, so it stays legible on a phone.
 [[on_the_run]]
 radius_meters = 250
-max_departures_per_stop = 8
+max_departures_per_stop = 4
 max_departures_per_route = 2
 refresh_interval_seconds = 20
+smart_sub_stops = false
 use_adapters = ["vrr"]
 random_header_colors = true

@@ -13,16 +13,10 @@
 title = "Münchner Freiheit"
 theme = "auto"
 refresh_interval_seconds = 20
-fill_vertical_space = false
+fill_vertical_space = true
+font_scaling_factor_when_filling = 0.92
 random_header_colors = true
-
-font_size_route_number = "3.5rem"
-font_size_destination = "3rem"
-font_size_platform = "2.25rem"
-font_size_time = "3.5rem"
-font_size_stop_header = "2.5rem"
-font_size_direction_header = "2rem"
-font_size_status_header = "1.5rem"
+header_background_brightness = 1.0
 
 [[routes]]
 path = "/"
@@ -31,33 +25,35 @@ path = "/"
 # Found with: https://www.mvg.de/api/bgw-pt/v3/locations?query=Münchner Freiheit
 station_id = "de:09162:500"
 station_name = "Münchner Freiheit"
-max_departures_per_stop = 12
+max_departures_per_stop = 4
 max_departures_per_route = 2
 show_ungrouped = true
 ungrouped_title = "Weitere Abfahrten"
 
 [routes.stops.direction_mappings]
-"->Stadtmitte" = ["U3 Sendlinger Tor", "U6 Goetheplatz"]
+"->Stadtmitte" = [
+  "U3 Fürstenried",
+  "U6 Klinikum",
+]
 "->Norden" = [
   "U3 Moosach",
-  "U3 Olympiazentrum",
   "U6 Fröttmaning",
   "U6 Garching",
-  "23 Schwabing Nord",
 ]
-"->Busse" = [
-  "53 Aidenbachstraße",
-  "54 Lorettoplatz",
-  "59 Giesing",
-  "59 Ackermannbogen",
-  "142 Scheidplatz",
+"->Bus & Tram" = [
+  "Bus 59",
+  "Bus 53",
+  "Bus 54",
+  "Bus 142",
+  "Tram 23",
 ]
 
 # The "Next to me" page: the stops around you, read from the MVG API
 [[on_the_run]]
 radius_meters = 250
-max_departures_per_stop = 8
+max_departures_per_stop = 4
 max_departures_per_route = 2
 refresh_interval_seconds = 20
+smart_sub_stops = true
 use_adapters = ["mvg"]
 random_header_colors = true

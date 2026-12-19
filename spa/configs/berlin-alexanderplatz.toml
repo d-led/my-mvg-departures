@@ -16,19 +16,13 @@ theme = "auto"
 # Seconds between two refresh cycles
 refresh_interval_seconds = 20
 
-# Phones and tablets scroll, so do not stretch the rows over the screen
-fill_vertical_space = false
+# Fit the whole board into the screen, also on a phone
+fill_vertical_space = true
+font_scaling_factor_when_filling = 0.92
 
 # Hash-based pastel colors for the headers
 random_header_colors = true
-
-font_size_route_number = "3.5rem"
-font_size_destination = "3rem"
-font_size_platform = "2.25rem"
-font_size_time = "3.5rem"
-font_size_stop_header = "2.5rem"
-font_size_direction_header = "2rem"
-font_size_status_header = "1.5rem"
+header_background_brightness = 1.0
 
 [[routes]]
 path = "/"
@@ -38,16 +32,27 @@ path = "/"
 station_id = "900100003" # S+U Alexanderplatz Bhf
 station_name = "Alexanderplatz"
 api_provider = "vbb"
-max_departures_per_stop = 10
-max_departures_per_route = 2
-show_ungrouped = true
-ungrouped_title = "All departures"
+max_departures_per_stop = 3
+max_departures_per_route = 1
+show_ungrouped = false
 
-# The "Next to me" page: the stops around you, read from the VBB API
+[routes.stops.direction_mappings]
+"->U-Bahn" = ["U-Bahn"]
+"->Tram" = ["Tram"]
+"->Bus" = ["Bus"]
+"->S-Bahn" = ["S-Bahn"]
+"->Regional" = [
+  "Regional",
+  "Express",
+]
+
+# The "Next to me" page: the stops around you, read from the VBB API.
+# Alexanderplatz returns several nearby stop ids, so keep one group per stop.
 [[on_the_run]]
 radius_meters = 250
-max_departures_per_stop = 8
-max_departures_per_route = 2
+max_departures_per_stop = 2
+max_departures_per_route = 1
 refresh_interval_seconds = 20
+smart_sub_stops = false
 use_adapters = ["vbb"]
 random_header_colors = true

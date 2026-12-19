@@ -20,6 +20,7 @@ const SAMPLES = [
   { file: "configs/nuernberg-hauptbahnhof.toml", provider: "mvg" },
   { file: "configs/erlangen-hauptbahnhof.toml", provider: "mvg" },
   { file: "configs/berlin-alexanderplatz.toml", provider: "vbb" },
+  { file: "configs/berlin-berliner-strasse.toml", provider: "vbb" },
   { file: "configs/berlin-zoologischer-garten.toml", provider: "vbb" },
   { file: "configs/wuppertal-hauptbahnhof.toml", provider: "vrr" },
 ];
