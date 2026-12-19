@@ -95,6 +95,9 @@ npm run dev       # http://localhost:8000
 ./scripts/test.sh # typecheck, svelte-check, lint, prettier, Vitest
 ```
 
+With the dev server running, regenerate the README screenshots with
+`npm run screenshots` from the repository root.
+
 Browser tests use Cypress; see [spa/README.md](spa/README.md). General notes are
 in [docs/development.md](docs/development.md). The older Python/PyView server and
 Inky e-paper versions are in [docs/other-versions.md](docs/other-versions.md).

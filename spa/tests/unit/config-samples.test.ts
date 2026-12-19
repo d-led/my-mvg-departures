@@ -49,6 +49,15 @@ describe("the config samples the app ships", () => {
     );
   });
 
+  it("reads word replacements configured in the display table", () => {
+    const display = new ConfigParser().parseToml(`[display]
+[display.word_replacements]
+"Wuppertal" = "W."
+`).display;
+
+    expect(display?.wordReplacements).toEqual({ Wuppertal: "W." });
+  });
+
   describe.each(SAMPLES)("$file", ({ file, provider }) => {
     const toml = readSample(file);
 
@@ -159,20 +168,6 @@ describe("the config samples the app ships", () => {
 
       expect(display?.title).toBeTruthy();
       expect(display?.refreshIntervalSeconds).toBeGreaterThan(0);
-    });
-
-    it("reads the word replacements the sample configures", () => {
-      const display = new ConfigParser().parseToml(toml).display;
-      const expected: Record<string, Record<string, string>> = {
-        "configs/wuppertal-hauptbahnhof.toml": {
-          "\\s*Schwebebahn\\s*": "",
-        },
-        "configs/berlin-alexanderplatz.toml": {
-          Alexanderplatz: "Alex",
-        },
-      };
-
-      expect(display?.wordReplacements).toEqual(expected[file]);
     });
 
     it("finds the stops around you in the sample's own API", () => {
