@@ -35,7 +35,9 @@ jobs:
       contents: read
       packages: read
     container:
-      image: cypress/included:latest
+      # Pinned to the Node 24 image: :latest moved to Node 26, where Cypress
+      # 16.2.0 fails every spec with "* is not a valid URL".
+      image: cypress/included:16.2.0
       options: --ipc=host
     services:
       app:
