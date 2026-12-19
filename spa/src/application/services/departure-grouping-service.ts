@@ -2,12 +2,18 @@ import type { DepartureRepository } from "../../domain/ports/departure-repositor
 import type { StopConfiguration } from "../../domain/models/stop-configuration.js";
 import type { GroupedDepartures } from "../../domain/models/grouped-departures.js";
 import type { Departure } from "../../domain/models/departure.js";
+import {
+  replaceWords,
+  type WordReplacements,
+} from "../../utils/word-replacements.js";
+import { withoutExcludedTransportTypes } from "../../utils/transport-type-filter.js";
 
 export class DepartureGroupingService {
   constructor(private readonly departureRepository: DepartureRepository) {}
 
   async getGroupedDepartures(
     stopConfig: StopConfiguration,
+    wordReplacements?: WordReplacements,
   ): Promise<GroupedDepartures[]> {
     const configuredLimit = stopConfig.maxDeparturesFetch ?? 50;
     const minLimitForDisplay =
@@ -34,16 +40,31 @@ export class DepartureGroupingService {
     );
 
     const fetchTime = new Date();
-    return this.groupDepartures(departures, stopConfig, fetchTime);
+    return this.groupDepartures(
+      departures,
+      stopConfig,
+      fetchTime,
+      wordReplacements,
+    );
   }
 
   groupDepartures(
     departures: Departure[],
     stopConfig: StopConfiguration,
     referenceTime: Date = new Date(),
+    wordReplacements?: WordReplacements,
   ): GroupedDepartures[] {
+    const replacedDepartures = this.replaceDepartureWords(
+      departures,
+      wordReplacements,
+    );
+    const keptDepartures = withoutExcludedTransportTypes(
+      replacedDepartures,
+      stopConfig.excludeTransportTypes,
+    );
+
     // Filter blacklisted
-    let filtered = this.filterBlacklisted(departures, stopConfig);
+    let filtered = this.filterBlacklisted(keptDepartures, stopConfig);
 
     // Filter by stop point
     filtered = this.filterByStopPoint(filtered, stopConfig);
@@ -113,6 +134,20 @@ export class DepartureGroupingService {
     }
 
     return result;
+  }
+
+  private replaceDepartureWords(
+    departures: Departure[],
+    replacements?: WordReplacements,
+  ): Departure[] {
+    if (!replacements || Object.keys(replacements).length === 0) {
+      return departures;
+    }
+    return departures.map((departure) => ({
+      ...departure,
+      line: replaceWords(departure.line, replacements),
+      destination: replaceWords(departure.destination, replacements),
+    }));
   }
 
   private filterBlacklisted(
@@ -191,7 +226,10 @@ export class DepartureGroupingService {
 
   private matchesDeparture(departure: Departure, patterns: string[]): boolean {
     const searchText = this.normalizeUnicode(
-      `${departure.transportType} ${departure.line} ${departure.destination}`,
+      [departure.transportType, departure.line, departure.destination]
+        .map((part) => part.trim())
+        .filter((part) => part !== "")
+        .join(" "),
     ).toLowerCase();
 
     for (const pattern of patterns) {

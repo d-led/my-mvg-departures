@@ -105,7 +105,7 @@ describe("VrrDepartureRepository", () => {
             number: "",
             name: "Schwebebahn",
             motType: "11",
-            direction: "Oberbarmen",
+            direction: "W-Vohwinkel Schwebebahn",
           },
           platform: "S1",
         },
@@ -145,6 +145,7 @@ describe("VrrDepartureRepository", () => {
 
     expect(departures[3]).toMatchObject({
       line: "Schwebebahn",
+      destination: "W-Vohwinkel Schwebebahn",
       transportType: "Bahn",
       platform: "S1",
     });

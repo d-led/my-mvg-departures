@@ -7,5 +7,6 @@ export interface OnTheRunConfiguration {
   useAdapters?: string[];
   usePreciseLocation?: boolean;
   smartSubStops?: boolean;
+  excludeTransportTypes?: string[];
   randomHeaderColors?: boolean;
 }

@@ -10,6 +10,7 @@ export interface StopConfiguration {
   showUngrouped?: boolean;
   ungroupedTitle?: string;
   excludeDestinations?: string[];
+  excludeTransportTypes?: string[];
   directionMappings?: Record<string, string[]>;
   platformFilter?: number | string;
   platformFilterRoutes?: string[];
@@ -35,6 +36,7 @@ export function createStopConfiguration(
     showUngrouped: data.showUngrouped ?? false,
     ungroupedTitle: data.ungroupedTitle,
     excludeDestinations: data.excludeDestinations ?? [],
+    excludeTransportTypes: data.excludeTransportTypes ?? [],
     directionMappings: data.directionMappings ?? {},
     platformFilter: data.platformFilter,
     platformFilterRoutes: data.platformFilterRoutes ?? [],

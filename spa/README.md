@@ -86,6 +86,20 @@ stand (see [`configs/berlin-berliner-strasse.toml`](configs/berlin-berliner-stra
 Without a filter, `platform_filter_routes` keeps only the named lines; with one,
 the named lines get the platform filter and the rest pass through.
 
+A stop or the `[[on_the_run]]` page can hide whole transport types with
+`exclude_transport_types = ["Express"]`; the VRR and VBB adapters report ICE,
+IC and the other long-distance trains as `Express`.
+
+`[display.word_replacements]` maps regular expressions (case-insensitive,
+applied in order) to replacements for departure line and destination text
+before direction headings are matched; the Wuppertal sample uses it to remove
+the redundant word "Schwebebahn" so the direction stays readable:
+
+```toml
+[display.word_replacements]
+"\\s*Schwebebahn\\s*" = ""
+```
+
 There is no default stop list beside the routes, and no `[api]`, `[inky]` or `[server]`
 table: those belong to the server versions and are ignored here. See
 [`config.example.toml`](config.example.toml) for a complete example.

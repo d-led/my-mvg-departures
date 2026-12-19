@@ -28,6 +28,7 @@ export interface TomlDisplayData {
   font_size_no_departures?: string;
   font_size_status_header?: string;
   route_icon_display?: "icon_with_text" | "badge" | "none";
+  word_replacements?: Record<string, string>;
 }
 
 export interface TomlStopData {
@@ -42,6 +43,7 @@ export interface TomlStopData {
   show_ungrouped?: boolean;
   ungrouped_title?: string;
   exclude_destinations?: string[];
+  exclude_transport_types?: string[];
   direction_mappings?: Record<string, string | string[]>;
   platform_filter?: number | string;
   platform_filter_routes?: string[];
@@ -69,6 +71,7 @@ export interface TomlOnTheRunData {
   use_adapters?: string[];
   use_precise_location?: boolean;
   smart_sub_stops?: boolean;
+  exclude_transport_types?: string[];
   random_header_colors?: boolean;
 }
 

@@ -27,6 +27,8 @@ export interface DisplayConfiguration {
   fontSizeNoDepartures?: string;
   fontSizeStatusHeader?: string;
   routeIconDisplay?: "icon_with_text" | "badge" | "none";
+  /** Regex -> replacement pairs applied to departure line and destination text. */
+  wordReplacements?: Record<string, string>;
 }
 
 export interface RouteConfiguration {

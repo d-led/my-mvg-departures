@@ -16,6 +16,7 @@ import {
   type RetryPolicy,
 } from "../../utils/retry.js";
 import { rememberStationCoords } from "../../utils/station-coords.js";
+import { withoutExcludedTransportTypes } from "../../utils/transport-type-filter.js";
 import { createStopConfiguration } from "../../domain/models/stop-configuration.js";
 import { CompositeDepartureRepository } from "../../adapters/composite-departure-repository.js";
 import type {
@@ -221,16 +222,20 @@ export class OnTheRunPoller {
           departureRepository,
           fresh,
         );
+        const includedDepartures = withoutExcludedTransportTypes(
+          departures,
+          this.config.excludeTransportTypes,
+        );
 
         const subStops = this.config.smartSubStops
-          ? this.deriveSubStops(departures)
+          ? this.deriveSubStops(includedDepartures)
           : [];
 
         const useSubStops = subStops.length > 1;
         const stopPlans = this.buildStopPlansForStation(
           station,
           baseStopConfig,
-          departures,
+          includedDepartures,
           subStops,
           useSubStops,
         );
@@ -243,7 +248,12 @@ export class OnTheRunPoller {
         const stationGroups: GroupedDepartures[] = [];
         for (const plan of stopPlans) {
           stationGroups.push(
-            ...groupingService.groupDepartures(plan.departures, plan.config),
+            ...groupingService.groupDepartures(
+              plan.departures,
+              plan.config,
+              new Date(),
+              this.routeDisplay?.wordReplacements,
+            ),
           );
         }
         this.lastKnown.remember(station.id, stationGroups);
@@ -382,6 +392,7 @@ export class OnTheRunPoller {
       maxDeparturesPerRoute: this.config.maxDeparturesPerRoute,
       showUngrouped: true,
       ungroupedTitle: "",
+      excludeTransportTypes: this.config.excludeTransportTypes,
       apiProvider,
     });
   }
@@ -435,6 +446,7 @@ export class OnTheRunPoller {
               maxDeparturesPerRoute: this.config.maxDeparturesPerRoute,
               showUngrouped: true,
               ungroupedTitle: configuredUngroupedTitle ?? "",
+              excludeTransportTypes: this.config.excludeTransportTypes,
               apiProvider: baseStopConfig.apiProvider,
             }),
             departures,
@@ -458,6 +470,7 @@ export class OnTheRunPoller {
           maxDeparturesPerRoute: this.config.maxDeparturesPerRoute,
           showUngrouped: true,
           ungroupedTitle: "",
+          excludeTransportTypes: this.config.excludeTransportTypes,
           apiProvider: baseStopConfig.apiProvider,
         }),
         departures: departures.filter(

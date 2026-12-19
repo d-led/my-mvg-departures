@@ -47,7 +47,7 @@ export function addOnTheRunSection(toml: string): string {
 export interface OnTheRunField {
   key: string;
   label: string;
-  kind: "number" | "boolean" | "adapters";
+  kind: "number" | "boolean" | "adapters" | "list";
   hint?: string;
 }
 
@@ -79,6 +79,12 @@ export const ON_THE_RUN_FIELDS: readonly OnTheRunField[] = [
     kind: "boolean",
   },
   { key: "smart_sub_stops", label: "Split big stops", kind: "boolean" },
+  {
+    key: "exclude_transport_types",
+    label: "Exclude transport types",
+    kind: "list",
+    hint: "Comma-separated, e.g. Express (ICE, IC and EC in VRR/VBB)",
+  },
   {
     key: "random_header_colors",
     label: "Random header colours",
@@ -186,7 +192,7 @@ export function updateOnTheRunSettings(
       continue;
     }
     if (!sameValue(current[field.key], wanted)) {
-      edits.set(field.key, literal(field, wanted));
+      edits.set(field.key, literal(wanted));
     }
   }
 
@@ -217,9 +223,9 @@ function sameValue(
     : current === wanted;
 }
 
-function literal(field: OnTheRunField, value: OnTheRunValue): string {
-  if (field.kind === "adapters" && Array.isArray(value)) {
-    return `[${value.map((adapter) => tomlString(adapter)).join(", ")}]`;
+function literal(value: OnTheRunValue): string {
+  if (Array.isArray(value)) {
+    return `[${value.map((entry) => tomlString(entry)).join(", ")}]`;
   }
   return String(value);
 }

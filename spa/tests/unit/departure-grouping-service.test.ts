@@ -45,6 +45,85 @@ describe("DepartureGroupingService", () => {
     expect(groups[0].departures).toHaveLength(2);
   });
 
+  it("applies word replacements before grouping and matching", () => {
+    const now = new Date();
+    const departures = [
+      createDeparture({
+        time: new Date(now.getTime() + 300000),
+        plannedTime: new Date(now.getTime() + 300000),
+        line: "Schwebebahn",
+        destination: "W-Vohwinkel Schwebebahn",
+        transportType: "Bahn",
+      }),
+    ];
+    const stopConfig = createStopConfiguration({
+      stationId: "de:05124:11376",
+      stationName: "Wuppertal Hbf",
+      directionMappings: { "->Vohwinkel": ["Bahn W-Vohwinkel"] },
+    });
+
+    const groups = service.groupDepartures(departures, stopConfig, new Date(), {
+      "\\s*Schwebebahn\\s*": "",
+    });
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0].directionName).toBe("->Vohwinkel");
+    expect(groups[0].departures[0]).toMatchObject({
+      line: "",
+      destination: "W-Vohwinkel",
+    });
+  });
+
+  it("matches a direction when the mode has no line number", () => {
+    const now = new Date();
+    const departures = [
+      createDeparture({
+        time: new Date(now.getTime() + 300000),
+        plannedTime: new Date(now.getTime() + 300000),
+        line: "",
+        destination: "W-Vohwinkel",
+        transportType: "Bahn",
+      }),
+      createDeparture({
+        time: new Date(now.getTime() + 600000),
+        plannedTime: new Date(now.getTime() + 600000),
+        line: "",
+        destination: "W-Oberbarmen Bf",
+        transportType: "Bahn",
+      }),
+      createDeparture({
+        time: new Date(now.getTime() + 900000),
+        plannedTime: new Date(now.getTime() + 900000),
+        line: "622",
+        destination: "W-Oberbarmen Bf",
+        transportType: "Bus",
+      }),
+    ];
+    const stopConfig = createStopConfiguration({
+      stationId: "de:05124:11376",
+      stationName: "Wuppertal Hbf",
+      directionMappings: {
+        "->Vohwinkel": ["Bahn W-Vohwinkel"],
+        "->Oberbarmen": ["Bahn W-Oberbarmen"],
+      },
+      showUngrouped: true,
+      ungroupedTitle: "Busse",
+    });
+
+    const groups = service.groupDepartures(departures, stopConfig);
+
+    expect(
+      groups.map((group) => ({
+        direction: group.directionName,
+        lines: group.departures.map((departure) => departure.destination),
+      })),
+    ).toEqual([
+      { direction: "->Vohwinkel", lines: ["W-Vohwinkel"] },
+      { direction: "->Oberbarmen", lines: ["W-Oberbarmen Bf"] },
+      { direction: "Busse", lines: ["W-Oberbarmen Bf"] },
+    ]);
+  });
+
   it("remembers which API a group's stop belongs to", () => {
     const now = new Date();
     const departures = [
@@ -68,6 +147,38 @@ describe("DepartureGroupingService", () => {
     );
 
     expect(groups[0].apiProvider).toBe("vbb");
+  });
+
+  it("hides the transport types the stop excludes", () => {
+    const now = new Date();
+    const departures = [
+      createDeparture({
+        time: new Date(now.getTime() + 300000),
+        plannedTime: new Date(now.getTime() + 300000),
+        line: "ICE 856",
+        destination: "Köln Hbf",
+        transportType: "Express",
+      }),
+      createDeparture({
+        time: new Date(now.getTime() + 600000),
+        plannedTime: new Date(now.getTime() + 600000),
+        line: "S 8",
+        destination: "Oberbarmen",
+        transportType: "S-Bahn",
+      }),
+    ];
+    const stopConfig = createStopConfiguration({
+      stationId: "de:05124:11376",
+      stationName: "Wuppertal Hbf",
+      excludeTransportTypes: ["express"],
+      showUngrouped: true,
+    });
+
+    const groups = service.groupDepartures(departures, stopConfig);
+
+    expect(
+      groups.flatMap((group) => group.departures).map((d) => d.line),
+    ).toEqual(["S 8"]);
   });
 
   it("should filter excluded destinations", () => {

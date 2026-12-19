@@ -602,6 +602,72 @@ describe("OnTheRunPoller progress", () => {
       ["U7", "U9", "143", "M43"],
     );
   });
+
+  it("hides excluded transport types before splitting a stop into platforms", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({
+          departures: [
+            vbbDeparture({
+              direction: "Köln Hbf",
+              platform: "1",
+              line: "ICE 856",
+              product: "express",
+            }),
+            vbbDeparture({
+              direction: "Rudow",
+              platform: "2",
+              line: "U7",
+              product: "subway",
+            }),
+            vbbDeparture({
+              direction: "Osloer Str.",
+              platform: "3",
+              line: "U9",
+              product: "subway",
+            }),
+          ],
+        }),
+      ),
+    );
+    const updates: PollCycleResult[] = [];
+    const stop: NearbyStation = {
+      id: "900044201",
+      name: "U Berliner Str. (Berlin)",
+      latitude: 52.487044,
+      longitude: 13.331353,
+      distanceMeters: 10,
+    };
+
+    const poller = new OnTheRunPoller(
+      nearbySourceForStations([stop], "vbb"),
+      emptyCache(),
+      {
+        radiusMeters: 100,
+        smartSubStops: true,
+        excludeTransportTypes: ["Express"],
+        maxDeparturesPerStop: 2,
+        maxDeparturesPerRoute: 2,
+      },
+      { onUpdate: (result) => updates.push(result), onError: () => {} },
+      undefined,
+      [],
+      { attempts: 1, delayMs: 0 },
+    );
+    poller.setFixedLocation({ latitude: 52.487044, longitude: 13.331353 });
+
+    await poller.start();
+    poller.stop();
+
+    expect(updates[0].groups.map((group) => group.stopName)).toEqual([
+      "U Berliner Str. (Berlin) (Platform 2, 10 m)",
+      "U Berliner Str. (Berlin) (Platform 3, 10 m)",
+    ]);
+    expect(
+      updates[0].groups.flatMap((group) => group.departures).map((d) => d.line),
+    ).toEqual(["U7", "U9"]);
+  });
 });
 
 /** What one cycle rendered for a stop. */

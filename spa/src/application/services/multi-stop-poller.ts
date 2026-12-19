@@ -219,7 +219,12 @@ export class MultiStopPoller {
         console.log(
           `Using cached data for ${stopConfig.stationName} (${cached.length} departures)`,
         );
-        return this.groupingService.groupDepartures(cached, stopConfig);
+        return this.groupingService.groupDepartures(
+          cached,
+          stopConfig,
+          new Date(),
+          this.routeDisplay?.wordReplacements,
+        );
       }
     }
 
@@ -255,7 +260,12 @@ export class MultiStopPoller {
     }
 
     await this.cache.set(stopConfig.stationId, departures, 60);
-    return this.groupingService.groupDepartures(departures, stopConfig);
+    return this.groupingService.groupDepartures(
+      departures,
+      stopConfig,
+      new Date(),
+      this.routeDisplay?.wordReplacements,
+    );
   }
 
   private fetchOptionsFor(stopConfig: StopConfiguration): {

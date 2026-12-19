@@ -86,19 +86,33 @@ max_departures_per_stop = 8
 max_departures_per_route = 2
 refresh_interval_seconds = 20
 use_adapters = ["vbb"]
+exclude_transport_types = ["Express"]
 random_header_colors = true
 `;
 
 describe("the Next to me page's settings", () => {
-  it("reads the numbers, the booleans and the list of APIs", () => {
+  it("reads the numbers, the booleans and the lists", () => {
     expect(readOnTheRunSettings(PAGE_WITH_SETTINGS)).toEqual({
       radius_meters: 500,
       max_departures_per_stop: 8,
       max_departures_per_route: 2,
       refresh_interval_seconds: 20,
       use_adapters: ["vbb"],
+      exclude_transport_types: ["Express"],
       random_header_colors: true,
     });
+  });
+
+  it("writes the excluded transport types back as a TOML list", () => {
+    const edited = updateOnTheRunSettings(PAGE_WITH_SETTINGS, {
+      exclude_transport_types: ["Express", "Ferry"],
+    });
+
+    expect(edited).toContain('exclude_transport_types = ["Express", "Ferry"]');
+    expect(readOnTheRunSettings(edited).exclude_transport_types).toEqual([
+      "Express",
+      "Ferry",
+    ]);
   });
 
   it("has nothing to read in a file without the page", () => {
@@ -150,11 +164,19 @@ describe("the Next to me page's settings", () => {
     const draft = draftOfOnTheRun(readOnTheRunSettings(PAGE_WITH_SETTINGS));
 
     expect(draft.use_adapters).toBe("vbb");
+    expect(draft.exclude_transport_types).toBe("Express");
     expect(draft.radius_meters).toBe(500);
     expect(draft.update_location_on_every_poll).toBe("");
 
     expect(
-      settingsOfOnTheRunDraft({ ...draft, use_adapters: "mvg, vbb" }),
-    ).toMatchObject({ use_adapters: ["mvg", "vbb"] });
+      settingsOfOnTheRunDraft({
+        ...draft,
+        use_adapters: "mvg, vbb",
+        exclude_transport_types: "Express, Ferry",
+      }),
+    ).toMatchObject({
+      use_adapters: ["mvg", "vbb"],
+      exclude_transport_types: ["Express", "Ferry"],
+    });
   });
 });

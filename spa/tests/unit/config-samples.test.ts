@@ -161,6 +161,18 @@ describe("the config samples the app ships", () => {
       expect(display?.refreshIntervalSeconds).toBeGreaterThan(0);
     });
 
+    it("reads the word replacements when the sample configures them", () => {
+      const display = new ConfigParser().parseToml(toml).display;
+
+      if (!toml.includes("word_replacements")) {
+        expect(display?.wordReplacements).toBeUndefined();
+        return;
+      }
+      expect(display?.wordReplacements).toEqual({
+        "\\s*Schwebebahn\\s*": "",
+      });
+    });
+
     it("finds the stops around you in the sample's own API", () => {
       const config = new ConfigParser().parseToml(toml);
 

@@ -184,6 +184,7 @@ export class ConfigParser {
               ? String(stop.ungrouped_title)
               : undefined,
           excludeDestinations: stop.exclude_destinations,
+          excludeTransportTypes: stop.exclude_transport_types,
           directionMappings:
             Object.keys(directionMappings).length > 0
               ? directionMappings
@@ -222,6 +223,7 @@ export class ConfigParser {
       useAdapters: entry.use_adapters ?? ["auto"],
       usePreciseLocation: entry.use_precise_location ?? true,
       smartSubStops: entry.smart_sub_stops ?? true,
+      excludeTransportTypes: entry.exclude_transport_types,
       randomHeaderColors: entry.random_header_colors,
     };
   }
@@ -259,6 +261,24 @@ export class ConfigParser {
       fontSizeNoDepartures: displayData.font_size_no_departures,
       fontSizeStatusHeader: displayData.font_size_status_header,
       routeIconDisplay: displayData.route_icon_display,
+      wordReplacements: parseWordReplacements(displayData.word_replacements),
     };
   }
+}
+
+/** The `[display.word_replacements]` table, ignoring non-string entries. */
+function parseWordReplacements(
+  value: unknown,
+): Record<string, string> | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+
+  const replacements: Record<string, string> = {};
+  for (const [pattern, replacement] of Object.entries(value)) {
+    if (pattern.trim() !== "" && typeof replacement === "string") {
+      replacements[pattern] = replacement;
+    }
+  }
+  return Object.keys(replacements).length > 0 ? replacements : undefined;
 }

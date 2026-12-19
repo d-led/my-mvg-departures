@@ -218,6 +218,7 @@ update_location_on_every_poll = false
 use_adapters = ["mvg"]
 use_precise_location = true
 smart_sub_stops = true
+exclude_transport_types = ["Express"]
 random_header_colors = true
 `;
 
@@ -226,6 +227,7 @@ random_header_colors = true
     expect(config.onTheRun?.radiusMeters).toBe(50);
     expect(config.onTheRun?.updateLocationOnEveryPoll).toBe(false);
     expect(config.onTheRun?.useAdapters).toEqual(["mvg"]);
+    expect(config.onTheRun?.excludeTransportTypes).toEqual(["Express"]);
     expect(config.onTheRun?.randomHeaderColors).toBe(true);
     const onTheRunRoute = config.routes.find(
       (route) => route.path === "on-the-run",
@@ -233,6 +235,22 @@ random_header_colors = true
     expect(onTheRunRoute?.display?.title).toBe("Departures within 50m");
     expect(onTheRunRoute?.display?.randomHeaderColors).toBe(true);
     expect(onTheRunRoute?.isOnTheRun).toBe(true);
+  });
+
+  it("parses excluded transport types on a stop", () => {
+    const toml = `
+[[routes]]
+path = "/"
+
+[[routes.stops]]
+station_id = "de:05124:11376"
+station_name = "Wuppertal Hbf"
+exclude_transport_types = ["Express"]
+`;
+
+    const stop = parser.parseToml(toml).routes[0].stops[0];
+
+    expect(stop.excludeTransportTypes).toEqual(["Express"]);
   });
 
   it("picks the API by location when on_the_run names no adapters", () => {
