@@ -2,7 +2,7 @@
   import { onMount, tick } from "svelte";
   import { ConfigParser } from "../adapters/config/config-parser.js";
   import { CompositeDepartureRepository } from "../adapters/composite-departure-repository.js";
-  import { nearbySourceFor } from "../adapters/on-the-run-nearby-source.js";
+  import { nearbySourceResolver } from "../adapters/on-the-run-nearby-source.js";
   import { LocalStorageCache } from "../adapters/storage/local-storage-cache.js";
   import { LocalStorageConfigStorage } from "../adapters/storage/local-storage-config-storage.js";
   import { DepartureGroupingService } from "../application/services/departure-grouping-service.js";
@@ -622,7 +622,7 @@
     refreshIntervalSeconds = refreshInterval;
 
     const newPoller = new OnTheRunPoller(
-      nearbySourceFor(onTheRunConfig.useAdapters),
+      nearbySourceResolver(onTheRunConfig.useAdapters),
       cache,
       onTheRunConfig,
       {

@@ -98,7 +98,9 @@ nothing is saved either way until you press **Save**.
 
 The "Next to me" page is one optional `[[on_the_run]]` table, so it is easy to lose
 by accident. The dialog says whether the page is part of the config and offers
-**Restore**, with working defaults; it never removes the page.
+**Restore**, with working defaults; it never removes the page. Leave `use_adapters`
+out (or set `use_adapters = ["auto"]`) and the position picks the API: Berlin and
+Brandenburg read VBB, Bavaria reads MVG, anywhere else falls back to MVG.
 
 ### Examples: two Munich, two Berlin
 

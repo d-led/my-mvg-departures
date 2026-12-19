@@ -18,7 +18,10 @@ import {
 import { rememberStationCoords } from "../../utils/station-coords.js";
 import { createStopConfiguration } from "../../domain/models/stop-configuration.js";
 import { CompositeDepartureRepository } from "../../adapters/composite-departure-repository.js";
-import type { NearbySource } from "../../adapters/on-the-run-nearby-source.js";
+import type {
+  NearbySource,
+  NearbySourceResolver,
+} from "../../adapters/on-the-run-nearby-source.js";
 import type { NearbyStation } from "../../domain/ports/nearby-station-repository.js";
 import { DepartureGroupingService } from "./departure-grouping-service.js";
 import { generateHeaderColors } from "./header-color-service.js";
@@ -62,7 +65,7 @@ export class OnTheRunPoller {
   private readonly lastKnown = new LastKnownGroups();
 
   constructor(
-    private readonly nearby: NearbySource,
+    private readonly nearbyFor: NearbySourceResolver,
     private readonly cache: DepartureCache,
     private readonly config: OnTheRunConfiguration,
     private readonly callbacks: OnTheRunPollerCallbacks,
@@ -120,7 +123,11 @@ export class OnTheRunPoller {
       ? `Fetched location: ${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`
       : `Using last location: ${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`;
     this.setStatus([locationLabel, "Finding nearby stops..."]);
-    const nearbyStations = await this.fetchNearbyStationsOrExplain(location);
+    const nearby = this.nearbyFor(location.latitude, location.longitude);
+    const nearbyStations = await this.fetchNearbyStationsOrExplain(
+      nearby,
+      location,
+    );
 
     const stationsInRange = this.filterStationsByRadius(
       nearbyStations,
@@ -153,7 +160,7 @@ export class OnTheRunPoller {
     }
 
     const baseStopConfigs = stationsInRange.map((station) =>
-      this.createBaseStopConfig(station),
+      this.createBaseStopConfig(station, nearby.adapter),
     );
     const departureRepository = new CompositeDepartureRepository(
       baseStopConfigs,
@@ -172,7 +179,7 @@ export class OnTheRunPoller {
     this.progress.begin(stationsInRange.length);
 
     for (const station of stationsInRange) {
-      const baseStopConfig = this.createBaseStopConfig(station);
+      const baseStopConfig = this.createBaseStopConfig(station, nearby.adapter);
 
       try {
         const departures = await this.loadDepartures(
@@ -338,7 +345,10 @@ export class OnTheRunPoller {
     return "";
   }
 
-  private createBaseStopConfig(station: NearbyStation): StopConfiguration {
+  private createBaseStopConfig(
+    station: NearbyStation,
+    apiProvider: string,
+  ): StopConfiguration {
     const suffix = this.formatLabelAndDistance(
       undefined,
       station.distanceMeters,
@@ -350,7 +360,7 @@ export class OnTheRunPoller {
       maxDeparturesPerRoute: this.config.maxDeparturesPerRoute,
       showUngrouped: true,
       ungroupedTitle: "",
-      apiProvider: this.nearby.adapter,
+      apiProvider,
     });
   }
 
@@ -393,7 +403,7 @@ export class OnTheRunPoller {
           maxDeparturesPerRoute: this.config.maxDeparturesPerRoute,
           showUngrouped: true,
           ungroupedTitle: configuredUngroupedTitle ?? "",
-          apiProvider: this.nearby.adapter,
+          apiProvider: baseStopConfig.apiProvider,
         }),
       );
     }
@@ -668,12 +678,12 @@ export class OnTheRunPoller {
   }
 
   /** Same for the nearby-stops lookup, which runs before any stop is fetched. */
-  private async fetchNearbyStationsOrExplain(location: {
-    latitude: number;
-    longitude: number;
-  }): Promise<NearbyStation[]> {
+  private async fetchNearbyStationsOrExplain(
+    nearby: NearbySource,
+    location: { latitude: number; longitude: number },
+  ): Promise<NearbyStation[]> {
     try {
-      return await this.nearby.repository.getNearbyStations(
+      return await nearby.repository.getNearbyStations(
         location.latitude,
         location.longitude,
       );

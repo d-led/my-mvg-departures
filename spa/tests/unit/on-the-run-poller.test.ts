@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { OnTheRunPoller } from "../../src/application/services/on-the-run-poller.js";
-import type { NearbySource } from "../../src/adapters/on-the-run-nearby-source.js";
+import type { NearbySourceResolver } from "../../src/adapters/on-the-run-nearby-source.js";
 import type { NearbyStation } from "../../src/domain/ports/nearby-station-repository.js";
 import type { DepartureCache } from "../../src/domain/ports/departure-cache.js";
 import type { PollProgress } from "../../src/domain/models/poll-progress.js";
@@ -33,11 +33,11 @@ function emptyCache(): DepartureCache {
 function nearbySourceForStations(
   stations: NearbyStation[],
   adapter = "mvg",
-): NearbySource {
-  return {
+): NearbySourceResolver {
+  return () => ({
     adapter,
     repository: { getNearbyStations: async () => stations },
-  };
+  });
 }
 
 function departuresFor(globalId: string) {
@@ -249,14 +249,14 @@ describe("OnTheRunPoller progress", () => {
   it("explains a nearby-stops failure instead of showing the last status", async () => {
     const statusUpdates: string[][] = [];
     const errors: Error[] = [];
-    const failingNearbySource: NearbySource = {
+    const failingNearbySource: NearbySourceResolver = () => ({
       adapter: "mvg",
       repository: {
         getNearbyStations: async () => {
           throw new Error("Request timed out after 15 s without an answer");
         },
       },
-    };
+    });
 
     const poller = new OnTheRunPoller(
       failingNearbySource,
@@ -360,6 +360,50 @@ describe("OnTheRunPoller progress", () => {
         (group) => group.refreshFailed,
       ),
     ).toBe(false);
+  });
+
+  it("resolves the nearby source for the position the browser reports", async () => {
+    vi.stubGlobal("navigator", {
+      geolocation: {
+        getCurrentPosition: (success: PositionCallback) =>
+          success({
+            coords: { latitude: 52.52, longitude: 13.405 },
+          } as GeolocationPosition),
+      },
+    });
+    const positions: Array<[number, number]> = [];
+    const berlinStop: NearbyStation = {
+      id: "900100014",
+      name: "U Märkisches Museum (Berlin)",
+      latitude: 52.512_007,
+      longitude: 13.408_768,
+      distanceMeters: 25,
+    };
+
+    const poller = new OnTheRunPoller(
+      (latitude, longitude) => {
+        positions.push([latitude, longitude]);
+        return {
+          adapter: "vbb",
+          repository: { getNearbyStations: async () => [berlinStop] },
+        };
+      },
+      emptyCache(),
+      { radiusMeters: 100 },
+      { onUpdate: () => {}, onError: () => {} },
+      undefined,
+      [],
+      { attempts: 1, delayMs: 0 },
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({ departures: [vbbDeparture()] })),
+    );
+
+    await poller.start();
+    poller.stop();
+
+    expect(positions).toEqual([[52.52, 13.405]]);
   });
 });
 

@@ -1,0 +1,8 @@
+name = "mvg-departures-cors-proxy"
+main = "worker.mjs"
+compatibility_date = "2026-12-19"
+
+[vars]
+# Restrict to the SPA's origin in production, e.g. "https://d-led.github.io".
+# "*" works for local testing on http://localhost:8000.
+ALLOWED_ORIGIN = "*"

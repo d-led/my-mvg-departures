@@ -88,7 +88,7 @@ export const ON_THE_RUN_FIELDS: readonly OnTheRunField[] = [
     key: "use_adapters",
     label: "APIs",
     kind: "adapters",
-    hint: "mvg, vbb - one per network",
+    hint: "mvg, vbb, auto - empty picks by location",
   },
 ];
 

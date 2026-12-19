@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { nearbySourceFor } from "../../src/adapters/on-the-run-nearby-source.js";
+import {
+  nearbySourceFor,
+  nearbySourceResolver,
+} from "../../src/adapters/on-the-run-nearby-source.js";
 import { MvgStationRepository } from "../../src/adapters/mvg/mvg-station-repository.js";
 import { VbbStationRepository } from "../../src/adapters/vbb/vbb-station-repository.js";
 
@@ -31,5 +34,46 @@ describe("nearbySourceFor", () => {
     ).rejects.toThrow(
       "on_the_run cannot find nearby stops with db; use one of mvg, vbb",
     );
+  });
+
+  it("picks VBB inside Brandenburg and MVG inside Bavaria when no adapter is named", () => {
+    const berlin = { latitude: 52.52, longitude: 13.405 };
+    const cottbus = { latitude: 51.7527, longitude: 14.3345 };
+    const munich = { latitude: 48.1372, longitude: 11.5756 };
+    const nuremberg = { latitude: 49.4456, longitude: 11.0829 };
+
+    expect(nearbySourceFor(undefined, berlin).adapter).toBe("vbb");
+    expect(nearbySourceFor([], cottbus).adapter).toBe("vbb");
+    expect(nearbySourceFor(undefined, munich).adapter).toBe("mvg");
+    expect(nearbySourceFor([], nuremberg).adapter).toBe("mvg");
+  });
+
+  it("accepts 'auto' as the same position-based choice", () => {
+    expect(
+      nearbySourceFor(["auto"], { latitude: 52.52, longitude: 13.405 }).adapter,
+    ).toBe("vbb");
+  });
+
+  it("keeps an explicitly configured adapter wherever the position is", () => {
+    expect(
+      nearbySourceFor(["mvg"], { latitude: 52.52, longitude: 13.405 }).adapter,
+    ).toBe("mvg");
+    expect(
+      nearbySourceFor(["vbb"], { latitude: 48.1372, longitude: 11.5756 })
+        .adapter,
+    ).toBe("vbb");
+  });
+
+  it("stays in Munich outside Brandenburg and Bavaria", () => {
+    const ulm = { latitude: 48.4011, longitude: 9.9876 };
+
+    expect(nearbySourceFor(undefined, ulm).adapter).toBe("mvg");
+  });
+
+  it("resolves a fresh source for each position", () => {
+    const resolve = nearbySourceResolver(undefined);
+
+    expect(resolve(52.52, 13.405).adapter).toBe("vbb");
+    expect(resolve(48.1372, 11.5756).adapter).toBe("mvg");
   });
 });

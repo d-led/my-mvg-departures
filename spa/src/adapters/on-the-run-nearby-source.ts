@@ -2,6 +2,7 @@ import type { NearbyStationRepository } from "../domain/ports/nearby-station-rep
 import { MvgStationRepository } from "./mvg/mvg-station-repository.js";
 import { UnsupportedNearbyStationRepository } from "./unsupported-nearby-station-repository.js";
 import { VbbStationRepository } from "./vbb/vbb-station-repository.js";
+import { adapterForCoordinates } from "./region-provider.js";
 
 /**
  * Where the stops around the user come from, and therefore which API answers
@@ -12,34 +13,80 @@ export interface NearbySource {
   readonly repository: NearbyStationRepository;
 }
 
+/** The source for one position; the Next to me page asks it on every poll. */
+export type NearbySourceResolver = (
+  latitude: number,
+  longitude: number,
+) => NearbySource;
+
+interface Coordinates {
+  latitude: number;
+  longitude: number;
+}
+
 /** Adapters that can find stops near a coordinate. MVG is the default network. */
 const NEARBY_FINDERS: Record<string, () => NearbyStationRepository> = {
   mvg: () => new MvgStationRepository(),
   vbb: () => new VbbStationRepository(),
 };
 
+/** "auto" asks the position to choose; an empty list means the same. */
+const AUTOMATIC = "auto";
+
+function sourceFor(adapter: string): NearbySource {
+  return { adapter, repository: NEARBY_FINDERS[adapter]() };
+}
+
 /**
  * The first configured adapter that can look stops up grounds the page; the
  * rest of `use_adapters` is irrelevant here because the stops it finds are
  * fetched from that same API.
+ *
+ * With no adapter named, or with "auto", the position decides: Brandenburg
+ * (including Berlin) is VBB and Bavaria is MVG; anywhere else falls back to
+ * MVG, the default network.
  */
 export function nearbySourceFor(
   useAdapters: readonly string[] | undefined,
+  position?: Coordinates,
 ): NearbySource {
-  const configured = (useAdapters ?? ["mvg"]).map((adapter) =>
-    adapter.toLowerCase(),
-  );
-  const adapter = configured.find((name) => name in NEARBY_FINDERS);
+  const requested = (useAdapters ?? []).map((adapter) => adapter.toLowerCase());
+  const named = requested.filter((name) => name !== AUTOMATIC);
+  const wantsAutomatic =
+    requested.length === 0 || requested.includes(AUTOMATIC);
 
-  if (!adapter) {
+  if (wantsAutomatic && position) {
+    const regional = adapterForCoordinates(
+      position.latitude,
+      position.longitude,
+    );
+    if (regional) {
+      return sourceFor(regional);
+    }
+  }
+
+  const adapter = named.find((name) => name in NEARBY_FINDERS);
+  if (adapter) {
+    return sourceFor(adapter);
+  }
+
+  if (named.length > 0) {
     return {
-      adapter: configured[0] ?? "mvg",
+      adapter: named[0],
       repository: new UnsupportedNearbyStationRepository(
-        configured,
+        named,
         Object.keys(NEARBY_FINDERS),
       ),
     };
   }
 
-  return { adapter, repository: NEARBY_FINDERS[adapter]() };
+  return sourceFor("mvg");
+}
+
+/** Resolves the source for the position the browser reports on each poll. */
+export function nearbySourceResolver(
+  useAdapters: readonly string[] | undefined,
+): NearbySourceResolver {
+  return (latitude, longitude) =>
+    nearbySourceFor(useAdapters, { latitude, longitude });
 }

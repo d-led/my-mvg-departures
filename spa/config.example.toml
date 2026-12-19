@@ -155,6 +155,7 @@ max_departures_per_stop = 8
 max_departures_per_route = 2
 refresh_interval_seconds = 20
 # Which API finds the stops around you, and therefore answers for their
-# departures: "mvg" in Munich, "vbb" in Berlin/Brandenburg.
+# departures: "mvg" in Munich, "vbb" in Berlin/Brandenburg. Omit it (or use
+# "auto") to pick by the position: Brandenburg/Berlin uses vbb, Bavaria uses mvg.
 use_adapters = ["mvg"]
 random_header_colors = true
