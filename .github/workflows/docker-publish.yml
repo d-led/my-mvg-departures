@@ -9,12 +9,14 @@ on:
     branches: [main]
     paths-ignore:
       - "spa/**"
+      - "cypress/e2e/spa/**"
     tags:
       - "v*.*.*"
   pull_request:
     branches: [main]
     paths-ignore:
       - "spa/**"
+      - "cypress/e2e/spa/**"
   workflow_dispatch:
 
 env:

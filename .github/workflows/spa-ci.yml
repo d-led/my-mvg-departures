@@ -7,11 +7,21 @@ on:
     branches: [main]
     paths:
       - "spa/**"
+      - "cypress/e2e/spa/**"
+      - "cypress/support/**"
+      - "cypress.config.ts"
+      - "package.json"
+      - "package-lock.json"
       - ".github/workflows/spa-ci.yml"
   pull_request:
     branches: [main]
     paths:
       - "spa/**"
+      - "cypress/e2e/spa/**"
+      - "cypress/support/**"
+      - "cypress.config.ts"
+      - "package.json"
+      - "package-lock.json"
       - ".github/workflows/spa-ci.yml"
   workflow_dispatch:
 
