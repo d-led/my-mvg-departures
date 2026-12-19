@@ -4,6 +4,9 @@ Adds `Access-Control-Allow-Origin` to APIs that do not send it, so the static
 SPA can call them from the browser. This is the "almost for free" solution
 discussed in <https://gist.github.com/d-led/c78f7cd9d9bd158248ddcd29f626f13c>.
 
+Our deployed instance: <https://my-mvg-departures-cors-proxy.d-led.workers.dev>
+(`/bvg/...` and `/vrr/...`).
+
 Only no-CORS APIs are proxied. MVG, VBB (`v6.bvg.transport.rest`) and the
 VGN/VVO EFA instances already send `Access-Control-Allow-Origin: *`, so the SPA
 calls them directly; proxying them would only add a hop.
@@ -43,7 +46,8 @@ npx cf deploy
 
 - Free tier: 100,000 requests/day (about 3 million/month), no surprise billing.
 - V8 isolates: cold start under 1-5 ms (no container boot); TLS pre-warming.
-- `OPTIONS` preflights are answered at the edge (~1 ms) without touching the origin.
+- `OPTIONS` preflights are answered at the edge (~1 ms) before any upstream call,
+  with `Access-Control-Max-Age: 86400` so the browser caches them for 24 hours.
 - Response bodies are streamed straight through (no buffering, no size cap).
 - No cold-start penalty, and plain JavaScript is faster/simpler here than Wasm.
 

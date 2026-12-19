@@ -283,7 +283,9 @@ Set `ALLOWED_ORIGINS` to your own origins (comma-separated; our deployment lists
 origin, so the path is reduced to `https://d-led.github.io`) and optionally `ROUTES` as JSON for
 extra fixed targets. Deploy from the repository root with `./scripts/deploy-cors-proxy.sh` (or
 `cd workers/cors-proxy && npm install && npx cf deploy`, `npx wrangler deploy`, or paste the
-snippet into the dashboard).
+snippet into the dashboard). Our deployed instance is
+`https://my-mvg-departures-cors-proxy.d-led.workers.dev` (`/bvg/...` and `/vrr/...`); `OPTIONS`
+is answered at the edge before any upstream call and cached by the browser for 24 hours.
 
 ## Architecture
 
