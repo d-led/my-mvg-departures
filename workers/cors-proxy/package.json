@@ -1,0 +1,14 @@
+{
+  "name": "my-mvg-departures-cors-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test worker.test.mjs",
+    "deploy": "cf deploy"
+  },
+  "devDependencies": {
+    "cf": "^1.2.0",
+    "wrangler": "^4.176.0"
+  }
+}

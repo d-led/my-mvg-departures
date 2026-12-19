@@ -1,8 +1,11 @@
-name = "mvg-departures-cors-proxy"
+name = "my-mvg-departures-cors-proxy"
 main = "worker.mjs"
 compatibility_date = "2026-12-19"
 
 [vars]
-# Restrict to the SPA's origin in production, e.g. "https://d-led.github.io".
-# "*" works for local testing on http://localhost:8000.
-ALLOWED_ORIGIN = "*"
+# Our GitHub Pages deployment plus any localhost port (dev servers, tests).
+# A browser sends only the origin, so the worker reduces the Pages URL to
+# https://d-led.github.io before matching.
+ALLOWED_ORIGINS = "https://d-led.github.io/my-mvg-departures/,http://localhost:*,http://127.0.0.1:*,http://[::1]:*"
+# Add your own fixed targets as JSON, e.g.:
+# ROUTES = '{"myapi":{"target":"https://api.example.com","stripPrefix":true}}'

@@ -218,6 +218,73 @@ strikethrough means the departure was cancelled), and drops the ones that have a
 nothing is left to show, the stop reads "No data (refresh failed)". The status indicator turns
 degraded, with the stop names and reasons in its tooltip.
 
+## CORS proxy for APIs without CORS
+
+Almost every API the SPA calls already sends `Access-Control-Allow-Origin: *` (MVG,
+`v6.bvg.transport.rest`, VGN/VVO EFA), so they are called directly. Two useful ones do not send
+CORS headers: the official BVG search API (`https://www.bvg.de/api/...`) and VRR's HAFAS EFA
+(`https://efa.vrr.de/vrr/...`, Wuppertal/NRW). One free Cloudflare Worker fronts both under path
+prefixes and adds the headers:
+
+| Prefix | Upstream                 |
+| ------ | ------------------------ |
+| `/bvg` | `https://www.bvg.de`     |
+| `/vrr` | `https://efa.vrr.de/vrr` |
+
+A minimal Worker you can paste into the Cloudflare dashboard (the tested version, with
+`ALLOWED_ORIGINS`/`ROUTES` environment variables, is `workers/cors-proxy/worker.mjs`):
+
+```js
+const ROUTES = {
+  "/bvg": "https://www.bvg.de/",
+  "/vrr": "https://efa.vrr.de/vrr/",
+};
+const ORIGINS = [
+  "https://d-led.github.io",
+  /^http:\/\/(localhost|127\.0\.0\.1):\d+$/,
+];
+
+export default {
+  async fetch(request) {
+    const origin = request.headers.get("Origin") ?? "";
+    const allowed = ORIGINS.some((pattern) =>
+      typeof pattern === "string" ? pattern === origin : pattern.test(origin),
+    );
+    const cors = allowed
+      ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" }
+      : {};
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: cors });
+    }
+    const url = new URL(request.url);
+    const prefix = Object.keys(ROUTES).find((p) =>
+      url.pathname.startsWith(`${p}/`),
+    );
+    if (!prefix) {
+      return Response.json(
+        { error: "Route not configured" },
+        { status: 404, headers: cors },
+      );
+    }
+    const target = new URL(
+      url.pathname.slice(prefix.length) + url.search,
+      ROUTES[prefix],
+    );
+    const upstream = await fetch(new Request(target, request));
+    const headers = new Headers(upstream.headers);
+    for (const [key, value] of Object.entries(cors)) headers.set(key, value);
+    return new Response(upstream.body, { status: upstream.status, headers });
+  },
+};
+```
+
+Set `ALLOWED_ORIGINS` to your own origins (comma-separated; our deployment lists
+`https://d-led.github.io/my-mvg-departures/` and any localhost port -- browsers send only the
+origin, so the path is reduced to `https://d-led.github.io`) and optionally `ROUTES` as JSON for
+extra fixed targets. Deploy from the repository root with `./scripts/deploy-cors-proxy.sh` (or
+`cd workers/cors-proxy && npm install && npx cf deploy`, `npx wrangler deploy`, or paste the
+snippet into the dashboard).
+
 ## Architecture
 
 Follows the same ports and adapters pattern as the Python version:
