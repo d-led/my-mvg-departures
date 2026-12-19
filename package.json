@@ -18,7 +18,10 @@
   },
   "overrides": {
     "diff": "8.0.3",
-    "serialize-javascript": "7.0.5"
+    "glob": "15.0.9",
+    "minimatch": "11.0.19",
+    "serialize-javascript": "7.1.5",
+    "ws": "7.5.16"
   },
   "allowScripts": {
     "cypress": true
