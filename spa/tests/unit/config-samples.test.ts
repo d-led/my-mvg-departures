@@ -8,6 +8,7 @@ import {
   readConfigPages,
   updateConfigPage,
 } from "../../src/utils/config-pages.js";
+import { EXAMPLE_CONFIGS } from "../../src/utils/example-configs.js";
 
 const spaDir = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -17,6 +18,7 @@ const SAMPLES = [
   { file: "configs/muenchen-muenchner-freiheit.toml", provider: "mvg" },
   { file: "configs/berlin-alexanderplatz.toml", provider: "vbb" },
   { file: "configs/berlin-zoologischer-garten.toml", provider: "vbb" },
+  { file: "configs/wuppertal-hauptbahnhof.toml", provider: "vrr" },
 ];
 
 function readSample(file: string): string {
@@ -24,6 +26,12 @@ function readSample(file: string): string {
 }
 
 describe("the config samples the app ships", () => {
+  it("offers every sample in the config dialog", () => {
+    expect(EXAMPLE_CONFIGS.map((example) => example.file)).toEqual(
+      SAMPLES.map((sample) => `./${sample.file}`),
+    );
+  });
+
   it("covers every sample in configs/", () => {
     const shipped = readdirSync(join(spaDir, "configs"))
       .filter((name) => name.endsWith(".toml"))

@@ -49,15 +49,35 @@ describe("SPA config links", () => {
     cy.tomlEditor().should("contain.value", 'title = "Linked config"');
   });
 
-  it("offers the shipped example as one button, not a list", () => {
+  it("offers every shipped sample, Berlin and Wuppertal included", () => {
     stubApis();
     cy.visit("/");
 
     cy.openConfigButton();
 
-    // One way to load it, and it is the example the app ships.
-    cy.footerButton("Example").click();
-    cy.tomlEditor().should("contain.value", 'title = "Giesing Departures"');
-    cy.dialogContent().should("not.contain", "muenchen-muenchner-freiheit");
+    const examples = () =>
+      cy
+        .dialogContent()
+        .find('select[aria-label="Load an example"]')
+        .select("Berlin Alexanderplatz");
+    examples();
+    cy.tomlEditor().should("contain.value", 'title = "Berlin Alexanderplatz"');
+
+    cy.dialogContent()
+      .find('select[aria-label="Load an example"]')
+      .select("Wuppertal Hauptbahnhof");
+    cy.tomlEditor().should(
+      "contain.value",
+      'title = "Wuppertal Hauptbahnhof"',
+    );
+    cy.tomlEditor().should("contain.value", 'api_provider = "vrr"');
+
+    cy.dialogContent()
+      .find('select[aria-label="Load an example"]')
+      .select("München Münchner Freiheit");
+    cy.tomlEditor().should(
+      "contain.value",
+      'title = "Münchner Freiheit"',
+    );
   });
 });

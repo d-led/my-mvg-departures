@@ -1,0 +1,59 @@
+# Wuppertal Hauptbahnhof - SPA sample configuration
+#
+# Wuppertal stops read the VRR HAFAS EFA API, which sends no CORS header; the
+# SPA calls it through the CORS proxy (`/vrr`), so every stop names
+# `api_provider = "vrr"`.
+#
+# Open it in the config dialog (Examples -> Wuppertal Hauptbahnhof) or share it:
+#   https://d-led.github.io/my-mvg-departures/
+#     ?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/wuppertal-hauptbahnhof.toml
+
+[display]
+
+title = "Wuppertal Hauptbahnhof"
+theme = "auto"
+refresh_interval_seconds = 30
+fill_vertical_space = false
+random_header_colors = true
+font_size_route_number = "3.5rem"
+font_size_destination = "3rem"
+font_size_platform = "2.25rem"
+font_size_time = "3.5rem"
+font_size_stop_header = "2.5rem"
+font_size_direction_header = "2rem"
+font_size_status_header = "1.5rem"
+
+[[routes]]
+path = "/"
+
+[[routes.stops]]
+# Found with: XML_STOPFINDER_REQUEST?outputFormat=JSON&name_sf=Wuppertal%20Hauptbahnhof
+station_id = "de:05124:11376" # Wuppertal Hbf
+station_name = "Wuppertal Hbf"
+api_provider = "vrr"
+max_departures_per_stop = 12
+max_departures_per_route = 2
+show_ungrouped = true
+ungrouped_title = "Weitere Abfahrten"
+
+[routes.stops.direction_mappings]
+"->Schwebebahn" = ["Schwebebahn"]
+"->Oberbarmen / Vohwinkel" = [
+  "W-Oberbarmen",
+  "W-Vohwinkel",
+]
+"->Busse" = ["Bus"]
+"->Fern- und Regionalzüge" = [
+  "Express",
+  "Regional",
+  "S-Bahn",
+]
+
+# The "Next to me" page: the stops around you, read from the VRR API
+[[on_the_run]]
+radius_meters = 500
+max_departures_per_stop = 8
+max_departures_per_route = 2
+refresh_interval_seconds = 20
+use_adapters = ["vrr"]
+random_header_colors = true

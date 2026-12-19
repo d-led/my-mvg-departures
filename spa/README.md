@@ -102,18 +102,20 @@ by accident. The dialog says whether the page is part of the config and offers
 out (or set `use_adapters = ["auto"]`) and the position picks the API: Berlin and
 Brandenburg read VBB, Bavaria reads MVG, anywhere else falls back to MVG.
 
-### Examples: two Munich, two Berlin
+### Examples: two Munich, two Berlin, one Wuppertal
 
-| Example                                                                                | Provider    | What it shows                 |
-| -------------------------------------------------------------------------------------- | ----------- | ----------------------------- |
-| [`config.example.toml`](config.example.toml)                                           | MVG München | the default: Giesing          |
-| [`configs/muenchen-muenchner-freiheit.toml`](configs/muenchen-muenchner-freiheit.toml) | MVG München | U3/U6, buses and tram grouped |
-| [`configs/berlin-alexanderplatz.toml`](configs/berlin-alexanderplatz.toml)             | VBB Berlin  | S+U Alexanderplatz, all lines |
-| [`configs/berlin-zoologischer-garten.toml`](configs/berlin-zoologischer-garten.toml)   | VBB Berlin  | one platform, 249 grouped     |
+| Example                                                                                | Provider      | What it shows                 |
+| -------------------------------------------------------------------------------------- | ------------- | ----------------------------- |
+| [`config.example.toml`](config.example.toml)                                           | MVG München   | the default: Giesing          |
+| [`configs/muenchen-muenchner-freiheit.toml`](configs/muenchen-muenchner-freiheit.toml) | MVG München   | U3/U6, buses and tram grouped |
+| [`configs/berlin-alexanderplatz.toml`](configs/berlin-alexanderplatz.toml)             | VBB Berlin    | S+U Alexanderplatz, all lines |
+| [`configs/berlin-zoologischer-garten.toml`](configs/berlin-zoologischer-garten.toml)   | VBB Berlin    | one platform, 249 grouped     |
+| [`configs/wuppertal-hauptbahnhof.toml`](configs/wuppertal-hauptbahnhof.toml)           | VRR Wuppertal | buses, rail and Schwebebahn   |
 
-Berlin stops read the VBB API, so they say `api_provider = "vbb"`; Munich stops use
-the default MVG API and need no line. The dialog's **Example** button loads the
-default one, and each example is preconfigured on GitHub Pages:
+Berlin stops read the VBB API, so they say `api_provider = "vbb"`; Wuppertal stops
+read the VRR HAFAS EFA API through the CORS proxy, so they say `api_provider = "vrr"`;
+Munich stops use the default MVG API and need no line. The dialog's **Examples** menu
+offers all of them, and each is preconfigured on GitHub Pages:
 
 - **Giesing**:
   <https://d-led.github.io/my-mvg-departures/?config=https://d-led.github.io/my-mvg-departures/config.example.toml>
@@ -123,16 +125,13 @@ default one, and each example is preconfigured on GitHub Pages:
   <https://d-led.github.io/my-mvg-departures/?config=https://d-led.github.io/my-mvg-departures/configs/berlin-alexanderplatz.toml>
 - **Berlin Zoologischer Garten**:
   <https://d-led.github.io/my-mvg-departures/?config=https://d-led.github.io/my-mvg-departures/configs/berlin-zoologischer-garten.toml>
+- **Wuppertal Hauptbahnhof**:
+  <https://d-led.github.io/my-mvg-departures/?config=https://d-led.github.io/my-mvg-departures/configs/wuppertal-hauptbahnhof.toml>
 
-### Why there is no Wuppertal example (yet)
-
-Wuppertal would read the DB API (`v6.db.transport.rest`, `api_provider = "db"`), but
-that instance answers `503` on `/locations` and `/departures` today, and its own docs
-say it must not be used for automated requests ("the underlying APIs seem to have a
-much lower rate limit than before"). The SPA therefore reports DB as an unsupported
-provider rather than showing an empty screen. When a source for NRW answers, the
-sample is a stop with `api_provider = "db"` plus groupings: buses and regional
-trains by their destination in the city, local trains by their next stop.
+Wuppertal has no CORS header on its EFA API (`efa.vrr.de`), so the SPA calls it
+through the proxy described below; the stop id is the EFA gid (`de:05124:11376` for
+Wuppertal Hbf). The DB REST instance (`api_provider = "db"`) still answers `503` and
+stays an unsupported provider.
 
 ### Sharing a config by link
 

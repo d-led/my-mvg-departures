@@ -45,6 +45,7 @@
     type OnTheRunDraft,
   } from "../utils/on-the-run-section.js";
   import { fetchToml, rawConfigUrl } from "../utils/config-url.js";
+  import { EXAMPLE_CONFIGS } from "../utils/example-configs.js";
 
   let {
     onSave,
@@ -1099,13 +1100,13 @@
     );
   }
 
-  async function loadExampleConfig() {
+  async function loadExampleConfig(file: string = EXAMPLE_CONFIGS[0].file) {
     isLoadingExample = true;
     errorMessage = null;
 
     try {
       // Use relative path to work with both root and subdirectory deployments
-      const configPath = "./config.example.toml";
+      const configPath = file;
       const response = await fetch(configPath);
       if (response.ok) {
         const exampleToml = await response.text();
@@ -1937,14 +1938,27 @@
               Discard changes
             </button>
           {:else}
-            <button
-              class="button button-example"
-              onclick={() => loadExampleConfig()}
+            <select
+              class="button button-example example-select"
+              aria-label="Load an example"
+              onchange={(event) => {
+                const select = event.currentTarget;
+                const file = select.value;
+                select.value = "";
+                if (file !== "") {
+                  void loadExampleConfig(file);
+                }
+              }}
               disabled={isSaving || isLoadingExample}
-              title="Load example configuration"
+              title="Load an example configuration"
             >
-              {isLoadingExample ? "Loading..." : "Example"}
-            </button>
+              <option value="">
+                {isLoadingExample ? "Loading..." : "Examples…"}
+              </option>
+              {#each EXAMPLE_CONFIGS as example (example.file)}
+                <option value={example.file}>{example.label}</option>
+              {/each}
+            </select>
             <button
               class="button button-secondary"
               onclick={requestCancel}
@@ -3056,6 +3070,10 @@
       margin-left: 0;
       justify-content: flex-end;
     }
+  }
+
+  .example-select {
+    cursor: pointer;
   }
 
   .button-example {
