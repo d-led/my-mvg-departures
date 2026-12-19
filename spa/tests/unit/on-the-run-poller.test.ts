@@ -603,6 +603,65 @@ describe("OnTheRunPoller progress", () => {
     );
   });
 
+  it("keeps U-Bahn and S-Bahn departures on the same platform number apart", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({
+          departures: [
+            vbbDeparture({
+              direction: "Hauptbahnhof",
+              platform: "1",
+              line: "U5",
+              product: "subway",
+            }),
+            vbbDeparture({
+              direction: "Flughafen BER",
+              platform: "1",
+              line: "S85",
+              product: "suburban",
+            }),
+          ],
+        }),
+      ),
+    );
+    const updates: PollCycleResult[] = [];
+    const stop: NearbyStation = {
+      id: "900120001",
+      name: "S+U Frankfurter Allee (Berlin)",
+      latitude: 52.51358,
+      longitude: 13.475846,
+      distanceMeters: 10,
+    };
+
+    const poller = new OnTheRunPoller(
+      nearbySourceForStations([stop], "vbb"),
+      emptyCache(),
+      {
+        radiusMeters: 100,
+        smartSubStops: true,
+        maxDeparturesPerStop: 2,
+        maxDeparturesPerRoute: 2,
+      },
+      { onUpdate: (result) => updates.push(result), onError: () => {} },
+      undefined,
+      [],
+      { attempts: 1, delayMs: 0 },
+    );
+    poller.setFixedLocation({ latitude: 52.51358, longitude: 13.475846 });
+
+    await poller.start();
+    poller.stop();
+
+    expect(updates[0].groups.map((group) => group.stopName)).toEqual([
+      "S+U Frankfurter Allee (Berlin) (S-Bahn platform 1, 10 m)",
+      "S+U Frankfurter Allee (Berlin) (U-Bahn platform 1, 10 m)",
+    ]);
+    expect(updates[0].groups.map((group) => group.departures[0]?.line)).toEqual(
+      ["S85", "U5"],
+    );
+  });
+
   it("keeps every MVG nearby stop even when two serve the same route", async () => {
     vi.stubGlobal(
       "fetch",

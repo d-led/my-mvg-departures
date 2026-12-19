@@ -57,6 +57,8 @@ interface PlaceSubStop {
   placeKey: string;
   sortOrder: number;
   place: string;
+  transportType: string;
+  rail: boolean;
 }
 
 interface GeoPosition {
@@ -708,12 +710,26 @@ export class OnTheRunPoller {
       }
     }
 
-    return Array.from(places.values()).map((place) => ({
-      label: place.label,
+    const entries = Array.from(places.values());
+    const labelCounts = new Map<string, number>();
+    for (const entry of entries) {
+      labelCounts.set(entry.label, (labelCounts.get(entry.label) ?? 0) + 1);
+    }
+    return entries.map((place) => ({
+      label:
+        (labelCounts.get(place.label) ?? 0) > 1
+          ? this.disambiguatePlaceLabel(place)
+          : place.label,
       placeKey: place.placeKey,
       sortOrder: place.sortOrder,
       sortPlace: place.place,
     }));
+  }
+
+  private disambiguatePlaceLabel(place: PlaceSubStop): string {
+    return place.rail
+      ? `${place.transportType} platform ${place.place}`
+      : `${place.label} (${place.transportType})`;
   }
 
   private placeSubStopKey(departure: Departure): string | null {
@@ -729,39 +745,57 @@ export class OnTheRunPoller {
     }
 
     const mode = this.placeMode(departure.transportType);
-    const label =
-      mode.id === "rail"
-        ? `Platform ${place}`
-        : mode.id === "ferry"
-          ? `Ferry ${place}`
-          : `${mode.label} stand ${place}`;
+    const label = mode.rail
+      ? `Platform ${place}`
+      : mode.id === "ferry"
+        ? `Ferry ${place}`
+        : `${mode.label} stand ${place}`;
     return {
       label,
       sortOrder: mode.sortOrder,
       place,
       placeKey: `${mode.id}:${place}`,
+      transportType: departure.transportType,
+      rail: mode.rail,
     };
   }
 
+  /**
+   * VBB's platform numbers are per line family: a U-Bahn platform 1 and an
+   * S-Bahn platform 1 are different places, so the key keeps the mode.
+   */
   private placeMode(transportType: string): {
     id: string;
     label: string;
     sortOrder: number;
+    rail: boolean;
   } {
     if (transportType === "Tram") {
-      return { id: "tram", label: "Tram", sortOrder: 1 };
+      return { id: "tram", label: "Tram", sortOrder: 1, rail: false };
     }
     if (transportType === "Bus" || transportType === "Regionalbus") {
       return {
         id: "bus",
         label: transportType === "Regionalbus" ? "Regional bus" : "Bus",
         sortOrder: 2,
+        rail: false,
       };
     }
     if (transportType === "Ferry") {
-      return { id: "ferry", label: "Ferry", sortOrder: 3 };
+      return { id: "ferry", label: "Ferry", sortOrder: 3, rail: false };
     }
-    return { id: "rail", label: transportType, sortOrder: 0 };
+    if (transportType === "U-Bahn") {
+      return { id: "ubahn", label: "U-Bahn", sortOrder: 0, rail: true };
+    }
+    if (transportType === "S-Bahn") {
+      return { id: "sbahn", label: "S-Bahn", sortOrder: 0, rail: true };
+    }
+    return {
+      id: transportType.toLowerCase(),
+      label: transportType,
+      sortOrder: 0,
+      rail: true,
+    };
   }
 
   private isStopPointId(stationId: string): boolean {
