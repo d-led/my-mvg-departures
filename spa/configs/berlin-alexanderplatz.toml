@@ -44,11 +44,30 @@ show_ungrouped = false
 "->U-Bahn" = ["U-Bahn"]
 "->Tram" = ["Tram"]
 "->Bus" = ["Bus"]
-"->S-Bahn" = ["S-Bahn"]
-"->Regional" = [
-  "Regional",
-  "Express",
-]
+# Regional is intentionally left out (no mapping, ungrouped rows hidden);
+# S-Bahn is shown in platform order in the two stops below.
+
+# S-Bahn platform 3 (eastbound: Erkner, Strausberg, Ahrensfelde, BER)
+[[routes.stops]]
+station_id = "900100003"
+station_name = "Alexanderplatz"
+api_provider = "vbb"
+platform_filter = 3
+ungrouped_title = "S-Bahn Platform 3"
+max_departures_per_stop = 3
+max_departures_per_route = 1
+show_ungrouped = true
+
+# S-Bahn platform 4 (westbound: Spandau, Westkreuz, Potsdam, Wannsee)
+[[routes.stops]]
+station_id = "900100003"
+station_name = "Alexanderplatz"
+api_provider = "vbb"
+platform_filter = 4
+ungrouped_title = "S-Bahn Platform 4"
+max_departures_per_stop = 3
+max_departures_per_route = 1
+show_ungrouped = true
 
 # The "Next to me" page: the stops around you, read from the VBB API.
 # Alexanderplatz returns several nearby stop ids; keep one group per stop and
