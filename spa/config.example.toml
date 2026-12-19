@@ -150,7 +150,7 @@ show_ungrouped = true
 
 # The "Next to me" screen, driven by the browser's location
 [[on_the_run]]
-radius_meters = 100
+radius_meters = 250
 max_departures_per_stop = 8
 max_departures_per_route = 2
 refresh_interval_seconds = 20

@@ -14,6 +14,23 @@ entirely in your browser - use it to generate your TOML config!
 
 ![Giesing departures screenshot](./docs/img/giesing-screenshot.png)
 
+## Preconfigured city examples
+
+Each link opens the SPA preconfigured from the sample's raw file on `main`, so it
+always loads the latest version. Every sample includes the "Next to me" page with
+a 250 m radius.
+
+| City      | Sample              | API | Preconfigured app                                                                                                                                                                               |
+| --------- | ------------------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Munich    | Giesing             | MVG | [Open Giesing](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/config.example.toml)                                        |
+| Munich    | Münchner Freiheit   | MVG | [Open Münchner Freiheit](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/muenchen-muenchner-freiheit.toml)         |
+| Augsburg  | Augsburg Hbf        | MVG | [Open Augsburg Hbf](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/augsburg-hauptbahnhof.toml)                    |
+| Nuremberg | Nürnberg Hbf        | MVG | [Open Nürnberg Hbf](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/nuernberg-hauptbahnhof.toml)                   |
+| Erlangen  | Erlangen Hbf        | MVG | [Open Erlangen Hbf](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/erlangen-hauptbahnhof.toml)                    |
+| Berlin    | Alexanderplatz      | VBB | [Open Berlin Alexanderplatz](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/berlin-alexanderplatz.toml)           |
+| Berlin    | Zoologischer Garten | VBB | [Open Berlin Zoologischer Garten](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/berlin-zoologischer-garten.toml) |
+| Wuppertal | Hauptbahnhof        | VRR | [Open Wuppertal Hauptbahnhof](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/wuppertal-hauptbahnhof.toml)         |
+
 ## Server-Side Version
 
 This document describes the **Python/PyView server-side version** featuring:

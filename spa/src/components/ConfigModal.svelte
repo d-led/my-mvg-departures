@@ -75,6 +75,7 @@
   /** Set when leaving would throw edits away. */
   let confirmCancel = $state(false);
   let isLoadingExample = $state(false);
+  let showExamples = $state(false);
   let copySuccess = $state(false);
   let pasteSuccess = $state(false);
   let pasteError = $state(false);
@@ -1143,6 +1144,7 @@
   }
 
   async function loadExampleConfig(file: string = EXAMPLE_CONFIGS[0].file) {
+    showExamples = false;
     isLoadingExample = true;
     errorMessage = null;
 
@@ -1212,6 +1214,10 @@
 
   function handleKeydown(event: KeyboardEvent) {
     if (event.key === "Escape") {
+      if (showExamples) {
+        showExamples = false;
+        return;
+      }
       requestCancel();
       return;
     }
@@ -1332,6 +1338,18 @@
     }
   }
 </script>
+
+<svelte:window
+  onclick={(event) => {
+    if (!showExamples) {
+      return;
+    }
+    const target = event.target;
+    if (target instanceof Element && !target.closest(".example-split")) {
+      showExamples = false;
+    }
+  }}
+/>
 
 <div
   class="modal-overlay"
@@ -2006,27 +2024,52 @@
               Discard changes
             </button>
           {:else}
-            <select
-              class="button button-example example-select"
-              aria-label="Load an example"
-              onchange={(event) => {
-                const select = event.currentTarget;
-                const file = select.value;
-                select.value = "";
-                if (file !== "") {
-                  void loadExampleConfig(file);
-                }
-              }}
-              disabled={isSaving || isLoadingExample}
-              title="Load an example configuration"
-            >
-              <option value="">
-                {isLoadingExample ? "Loading..." : "Examples…"}
-              </option>
-              {#each EXAMPLE_CONFIGS as example (example.file)}
-                <option value={example.file}>{example.label}</option>
-              {/each}
-            </select>
+            <div class="example-split">
+              <button
+                class="button button-example example-main"
+                onclick={() => void loadExampleConfig(EXAMPLE_CONFIGS[0].file)}
+                disabled={isSaving || isLoadingExample}
+                title="Load the default MVG example (Giesing)"
+                type="button"
+              >
+                {isLoadingExample ? "Loading..." : "Example: MVG"}
+              </button>
+              <button
+                class="button button-example example-toggle"
+                onclick={(event) => {
+                  event.stopPropagation();
+                  showExamples = !showExamples;
+                }}
+                disabled={isSaving || isLoadingExample}
+                aria-label="Choose another example config"
+                aria-expanded={showExamples}
+                aria-haspopup="menu"
+                aria-controls="example-menu"
+                title="Choose another sample city config"
+                type="button"
+              >
+                ▾
+              </button>
+              {#if showExamples}
+                <div
+                  class="example-menu"
+                  id="example-menu"
+                  role="menu"
+                  aria-label="Sample city configs"
+                >
+                  {#each EXAMPLE_CONFIGS.slice(1) as example (example.file)}
+                    <button
+                      class="example-item"
+                      role="menuitem"
+                      type="button"
+                      onclick={() => void loadExampleConfig(example.file)}
+                    >
+                      {example.label}
+                    </button>
+                  {/each}
+                </div>
+              {/if}
+            </div>
             <button
               class="button button-secondary"
               onclick={requestCancel}
@@ -3159,8 +3202,71 @@
     }
   }
 
-  .example-select {
+  .example-split {
+    position: relative;
+    display: inline-flex;
+    align-items: stretch;
+  }
+
+  .example-main {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .example-toggle {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    border-left: none;
+    padding-left: 0.55rem;
+    padding-right: 0.55rem;
     cursor: pointer;
+  }
+
+  .example-menu {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 0.35rem);
+    z-index: 20;
+    min-width: 14rem;
+    max-width: min(18rem, calc(100vw - 2rem));
+    max-height: 50vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    padding: 0.25rem;
+    background-color: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 0.5rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  }
+
+  :global([data-theme="dark"]) .example-menu {
+    background-color: #1f2937;
+    border-color: #4b5563;
+  }
+
+  .example-item {
+    border: none;
+    background: transparent;
+    text-align: left;
+    padding: 0.55rem 0.75rem;
+    border-radius: 0.375rem;
+    cursor: pointer;
+    font-size: 0.9rem;
+    color: #111827;
+    min-height: 2.5rem;
+  }
+
+  .example-item:hover {
+    background-color: #e5e7eb;
+  }
+
+  :global([data-theme="dark"]) .example-item {
+    color: #f9fafb;
+  }
+
+  :global([data-theme="dark"]) .example-item:hover {
+    background-color: #374151;
   }
 
   .button-example {

@@ -1,0 +1,55 @@
+# Erlangen Hauptbahnhof - SPA sample configuration
+#
+# Erlangen is served by the MVG API (Bavaria), so the stop needs no
+# `api_provider` line: MVG is the default provider.
+#
+# Open it in the config dialog or share it:
+#   https://d-led.github.io/my-mvg-departures/
+#     ?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/erlangen-hauptbahnhof.toml
+
+[display]
+
+title = "Erlangen Hbf"
+theme = "auto"
+refresh_interval_seconds = 20
+fill_vertical_space = false
+random_header_colors = true
+
+font_size_route_number = "3.5rem"
+font_size_destination = "3rem"
+font_size_platform = "2.25rem"
+font_size_time = "3.5rem"
+font_size_stop_header = "2.5rem"
+font_size_direction_header = "2rem"
+font_size_status_header = "1.5rem"
+
+[[routes]]
+path = "/"
+
+[[routes.stops]]
+# Found with: https://www.mvg.de/api/bgw-pt/v3/locations?query=Erlangen
+station_id = "de:09562:3110"
+station_name = "Erlangen Hbf"
+max_departures_per_stop = 12
+max_departures_per_route = 2
+show_ungrouped = true
+ungrouped_title = "Weitere Abfahrten"
+
+[routes.stops.direction_mappings]
+"->Züge" = [
+  "Bahn",
+  "S-Bahn",
+]
+"->Busse" = [
+  "Bus",
+  "Regionalbus",
+]
+
+# The "Next to me" page: the stops around you, read from the MVG API
+[[on_the_run]]
+radius_meters = 250
+max_departures_per_stop = 8
+max_departures_per_route = 2
+refresh_interval_seconds = 20
+use_adapters = ["mvg"]
+random_header_colors = true

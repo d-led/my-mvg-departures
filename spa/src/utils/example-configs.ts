@@ -12,6 +12,18 @@ export const EXAMPLE_CONFIGS: readonly ExampleConfig[] = [
     file: "./configs/muenchen-muenchner-freiheit.toml",
   },
   {
+    label: "Augsburg Hauptbahnhof",
+    file: "./configs/augsburg-hauptbahnhof.toml",
+  },
+  {
+    label: "Nürnberg Hauptbahnhof",
+    file: "./configs/nuernberg-hauptbahnhof.toml",
+  },
+  {
+    label: "Erlangen Hauptbahnhof",
+    file: "./configs/erlangen-hauptbahnhof.toml",
+  },
+  {
     label: "Berlin Alexanderplatz",
     file: "./configs/berlin-alexanderplatz.toml",
   },

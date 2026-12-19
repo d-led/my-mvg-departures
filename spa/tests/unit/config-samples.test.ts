@@ -16,6 +16,9 @@ const spaDir = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const SAMPLES = [
   { file: "config.example.toml", provider: "mvg" },
   { file: "configs/muenchen-muenchner-freiheit.toml", provider: "mvg" },
+  { file: "configs/augsburg-hauptbahnhof.toml", provider: "mvg" },
+  { file: "configs/nuernberg-hauptbahnhof.toml", provider: "mvg" },
+  { file: "configs/erlangen-hauptbahnhof.toml", provider: "mvg" },
   { file: "configs/berlin-alexanderplatz.toml", provider: "vbb" },
   { file: "configs/berlin-zoologischer-garten.toml", provider: "vbb" },
   { file: "configs/wuppertal-hauptbahnhof.toml", provider: "vrr" },

@@ -111,31 +111,28 @@ stop name is typed, and write `api_provider` for VBB, BVG and VRR stops; MVG sta
 the default and writes no line. The departure monitor and the map-link coordinate
 lookup follow the same provider.
 
-### Examples: two Munich, two Berlin, one Wuppertal
+### Examples: six cities, eight samples
 
-| Example                                                                                | Provider      | What it shows                 |
-| -------------------------------------------------------------------------------------- | ------------- | ----------------------------- |
-| [`config.example.toml`](config.example.toml)                                           | MVG München   | the default: Giesing          |
-| [`configs/muenchen-muenchner-freiheit.toml`](configs/muenchen-muenchner-freiheit.toml) | MVG München   | U3/U6, buses and tram grouped |
-| [`configs/berlin-alexanderplatz.toml`](configs/berlin-alexanderplatz.toml)             | VBB Berlin    | S+U Alexanderplatz, all lines |
-| [`configs/berlin-zoologischer-garten.toml`](configs/berlin-zoologischer-garten.toml)   | VBB Berlin    | one platform, 249 grouped     |
-| [`configs/wuppertal-hauptbahnhof.toml`](configs/wuppertal-hauptbahnhof.toml)           | VRR Wuppertal | buses, rail and Schwebebahn   |
+Every sample opens preconfigured on GitHub Pages from its raw file on `main`, so
+each link loads the latest version. All samples include the **Next to me** page
+with a 250 m radius.
+
+| City      | Sample              | API | Open                                                                                                                                                                                            |
+| --------- | ------------------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Munich    | Giesing             | MVG | [Open Giesing](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/config.example.toml)                                        |
+| Munich    | Münchner Freiheit   | MVG | [Open Münchner Freiheit](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/muenchen-muenchner-freiheit.toml)         |
+| Augsburg  | Augsburg Hbf        | MVG | [Open Augsburg Hbf](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/augsburg-hauptbahnhof.toml)                    |
+| Nuremberg | Nürnberg Hbf        | MVG | [Open Nürnberg Hbf](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/nuernberg-hauptbahnhof.toml)                   |
+| Erlangen  | Erlangen Hbf        | MVG | [Open Erlangen Hbf](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/erlangen-hauptbahnhof.toml)                    |
+| Berlin    | Alexanderplatz      | VBB | [Open Berlin Alexanderplatz](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/berlin-alexanderplatz.toml)           |
+| Berlin    | Zoologischer Garten | VBB | [Open Berlin Zoologischer Garten](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/berlin-zoologischer-garten.toml) |
+| Wuppertal | Hauptbahnhof        | VRR | [Open Wuppertal Hauptbahnhof](https://d-led.github.io/my-mvg-departures/?config=https://raw.githubusercontent.com/d-led/my-mvg-departures/main/spa/configs/wuppertal-hauptbahnhof.toml)         |
 
 Berlin stops read the VBB API, so they say `api_provider = "vbb"`; Wuppertal stops
 read the VRR HAFAS EFA API through the CORS proxy, so they say `api_provider = "vrr"`;
-Munich stops use the default MVG API and need no line. The dialog's **Examples** menu
-offers all of them, and each is preconfigured on GitHub Pages:
-
-- **Giesing**:
-  <https://d-led.github.io/my-mvg-departures/?config=https://d-led.github.io/my-mvg-departures/config.example.toml>
-- **Münchner Freiheit**:
-  <https://d-led.github.io/my-mvg-departures/?config=https://d-led.github.io/my-mvg-departures/configs/muenchen-muenchner-freiheit.toml>
-- **Berlin Alexanderplatz**:
-  <https://d-led.github.io/my-mvg-departures/?config=https://d-led.github.io/my-mvg-departures/configs/berlin-alexanderplatz.toml>
-- **Berlin Zoologischer Garten**:
-  <https://d-led.github.io/my-mvg-departures/?config=https://d-led.github.io/my-mvg-departures/configs/berlin-zoologischer-garten.toml>
-- **Wuppertal Hauptbahnhof**:
-  <https://d-led.github.io/my-mvg-departures/?config=https://d-led.github.io/my-mvg-departures/configs/wuppertal-hauptbahnhof.toml>
+Munich, Augsburg, Nuremberg and Erlangen use the default MVG API and need no line.
+The dialog's split example button loads **Giesing** (MVG) by default and offers the
+other city samples in its drop-down.
 
 Wuppertal has no CORS header on its EFA API (`efa.vrr.de`), so the SPA calls it
 through the proxy described below; the stop id is the EFA gid (`de:05124:11376` for

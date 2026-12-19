@@ -221,7 +221,7 @@ station_name = "Giesing"
       ]);
       expect(config.routes[0].display?.title).toBe("Giesing Departures");
       expect(config.routes[1].display?.title).toBe("Work");
-      expect(config.onTheRun?.radiusMeters).toBe(100);
+      expect(config.onTheRun?.radiusMeters).toBe(250);
     });
   });
 

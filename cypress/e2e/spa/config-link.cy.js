@@ -49,35 +49,37 @@ describe("SPA config links", () => {
     cy.tomlEditor().should("contain.value", 'title = "Linked config"');
   });
 
-  it("offers every shipped sample, Berlin and Wuppertal included", () => {
+  it("loads the MVG example by default and every city sample from the split menu", () => {
     stubApis();
     cy.visit("/");
 
     cy.openConfigButton();
 
-    const examples = () =>
-      cy
-        .dialogContent()
-        .find('select[aria-label="Load an example"]')
-        .select("Berlin Alexanderplatz");
-    examples();
+    cy.dialogContent().find(".example-split .example-main").click();
+    cy.tomlEditor().should("contain.value", 'title = "Giesing Departures"');
+
+    const pickExample = (label) => {
+      cy.dialogContent().find(".example-split .example-toggle").click();
+      cy.dialogContent()
+        .find(".example-menu .example-item")
+        .contains(label)
+        .click();
+    };
+
+    pickExample("Augsburg Hauptbahnhof");
+    cy.tomlEditor().should("contain.value", 'title = "Augsburg Hbf"');
+
+    pickExample("Berlin Alexanderplatz");
     cy.tomlEditor().should("contain.value", 'title = "Berlin Alexanderplatz"');
 
-    cy.dialogContent()
-      .find('select[aria-label="Load an example"]')
-      .select("Wuppertal Hauptbahnhof");
+    pickExample("Wuppertal Hauptbahnhof");
     cy.tomlEditor().should(
       "contain.value",
       'title = "Wuppertal Hauptbahnhof"',
     );
     cy.tomlEditor().should("contain.value", 'api_provider = "vrr"');
 
-    cy.dialogContent()
-      .find('select[aria-label="Load an example"]')
-      .select("München Münchner Freiheit");
-    cy.tomlEditor().should(
-      "contain.value",
-      'title = "Münchner Freiheit"',
-    );
+    pickExample("München Münchner Freiheit");
+    cy.tomlEditor().should("contain.value", 'title = "Münchner Freiheit"');
   });
 });
