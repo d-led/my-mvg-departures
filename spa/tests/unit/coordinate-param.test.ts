@@ -37,6 +37,8 @@ describe("coord query parameter", () => {
     expect(parseCoordinatePair("52.487555")).toBeNull();
     expect(parseCoordinatePair("52.487555, 13.323539, 7")).toBeNull();
     expect(parseCoordinatePair("north, east")).toBeNull();
+    expect(parseCoordinatePair(" , ")).toBeNull();
+    expect(parseCoordinatePair("0x10, 13.323539")).toBeNull();
   });
 
   it("rejects coordinates outside the valid range", () => {

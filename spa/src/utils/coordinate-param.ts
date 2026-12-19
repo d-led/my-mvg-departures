@@ -15,17 +15,25 @@ export function parseCoordinateParam(search: string): GeoCoordinates | null {
   return raw === null ? null : parseCoordinatePair(raw);
 }
 
+const DECIMAL_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+
 export function parseCoordinatePair(raw: string): GeoCoordinates | null {
   const parts = raw.split(",");
   if (parts.length !== 2) {
     return null;
   }
 
-  const latitude = Number(parts[0].trim());
-  const longitude = Number(parts[1].trim());
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+  const latitudeText = parts[0].trim();
+  const longitudeText = parts[1].trim();
+  if (
+    !DECIMAL_NUMBER.test(latitudeText) ||
+    !DECIMAL_NUMBER.test(longitudeText)
+  ) {
     return null;
   }
+
+  const latitude = Number(latitudeText);
+  const longitude = Number(longitudeText);
   if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
     return null;
   }
