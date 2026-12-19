@@ -31,21 +31,68 @@ header_background_brightness = 1.0
 [[routes]]
 path = "/"
 
+# All stops below read the same station, S+U Alexanderplatz Bhf (900100003,
+# found with curl "https://v6.bvg.transport.rest/locations?query=Alexanderplatz").
+# platform_filter selects a rail platform and stop_position_filter a tram/bus
+# stand; the board shows the groups in the order written.
+
+# U-Bahn platform 1 (westbound: U2, and U5/U8 toward Hauptbahnhof/Hermannstraße)
 [[routes.stops]]
-# Found with: curl "https://v6.bvg.transport.rest/locations?query=Alexanderplatz"
-station_id = "900100003" # S+U Alexanderplatz Bhf
+station_id = "900100003"
 station_name = "Alexanderplatz"
 api_provider = "vbb"
-max_departures_per_stop = 3
+platform_filter = 1
+ungrouped_title = "U-Bahn Platform 1"
+exclude_transport_types = ["Regional", "Express"]
+max_departures_per_stop = 2
+max_departures_per_route = 1
+show_ungrouped = true
+
+# U-Bahn platform 2 (eastbound: Pankow, Hönow, Osloer Str.)
+[[routes.stops]]
+station_id = "900100003"
+station_name = "Alexanderplatz"
+api_provider = "vbb"
+platform_filter = 2
+ungrouped_title = "U-Bahn Platform 2"
+exclude_transport_types = ["Regional", "Express"]
+max_departures_per_stop = 2
+max_departures_per_route = 1
+show_ungrouped = true
+
+# Tram stand 15 (toward Hackescher Markt / Turmstr.)
+[[routes.stops]]
+station_id = "900100003"
+station_name = "Alexanderplatz"
+api_provider = "vbb"
+stop_position_filter = 15
+ungrouped_title = "Tram Stand 15"
+max_departures_per_stop = 2
+max_departures_per_route = 1
+show_ungrouped = true
+
+# Tram stand 16 (toward Hohenschönhausen / Hellersdorf)
+[[routes.stops]]
+station_id = "900100003"
+station_name = "Alexanderplatz"
+api_provider = "vbb"
+stop_position_filter = 16
+ungrouped_title = "Tram Stand 16"
+max_departures_per_stop = 2
+max_departures_per_route = 1
+show_ungrouped = true
+
+# Buses (grouped together; regional trains are intentionally left out)
+[[routes.stops]]
+station_id = "900100003"
+station_name = "Alexanderplatz"
+api_provider = "vbb"
+max_departures_per_stop = 2
 max_departures_per_route = 1
 show_ungrouped = false
 
 [routes.stops.direction_mappings]
-"->U-Bahn" = ["U-Bahn"]
-"->Tram" = ["Tram"]
 "->Bus" = ["Bus"]
-# Regional is intentionally left out (no mapping, ungrouped rows hidden);
-# S-Bahn is shown in platform order in the two stops below.
 
 # S-Bahn platform 3 (eastbound: Erkner, Strausberg, Ahrensfelde, BER)
 [[routes.stops]]
@@ -54,7 +101,7 @@ station_name = "Alexanderplatz"
 api_provider = "vbb"
 platform_filter = 3
 ungrouped_title = "S-Bahn Platform 3"
-max_departures_per_stop = 3
+max_departures_per_stop = 2
 max_departures_per_route = 1
 show_ungrouped = true
 
@@ -65,7 +112,7 @@ station_name = "Alexanderplatz"
 api_provider = "vbb"
 platform_filter = 4
 ungrouped_title = "S-Bahn Platform 4"
-max_departures_per_stop = 3
+max_departures_per_stop = 2
 max_departures_per_route = 1
 show_ungrouped = true
 
