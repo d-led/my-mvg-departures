@@ -96,8 +96,10 @@ IC and the other long-distance trains as `Express`.
 
 `[display.word_replacements]` maps regular expressions (case-insensitive,
 applied in order) to replacements for departure line and destination text
-before direction headings are matched; the Wuppertal sample uses it to remove
-the redundant word "Schwebebahn" so the direction stays readable:
+before direction headings are matched, and for the stop name in a header; the
+Wuppertal sample uses it to remove the redundant word "Schwebebahn" so the
+direction stays readable, and Berlin Alexanderplatz shortens its long nearby
+stop names ("Alexanderplatz" -> "Alex"):
 
 ```toml
 [display.word_replacements]

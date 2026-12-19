@@ -48,6 +48,11 @@ split_show_delay = false
 [proxy]
 url = "https://my-mvg-departures-cors-proxy.d-led.workers.dev"
 
+# Optional: regex -> replacement pairs clean up departure lines, destinations and
+# stop headers (case-insensitive, applied in order)
+# [display.word_replacements]
+# "Alexanderplatz" = "Alex"
+
 # Font sizes in rem; the app scales them down while filling the vertical space
 font_size_route_number = "4rem"
 font_size_destination = "3.5rem"
@@ -71,6 +76,8 @@ max_departures_per_route = 1
 show_ungrouped = true
 ungrouped_title = "Other/U-/S-Bahn"
 
+# Exclude lines or destinations from this stop (substring match on line,
+# destination or transport type)
 # The S-Bahn destinations below are handled by their own stops
 exclude_destinations = [
     "54",
@@ -80,6 +87,14 @@ exclude_destinations = [
     "S5 Höhenkirchen-Siegertsbrunn",
     "S5 Kreuzstraße",
 ]
+
+# Hide a whole transport type (VRR/VBB report ICE/IC/EC as Express)
+# exclude_transport_types = ["Express"]
+
+# Narrow the stop to one platform or bus/tram stand
+# (see configs/berlin-berliner-strasse.toml)
+# platform_filter = 1
+# stop_position_filter = 2
 
 [routes.stops.direction_mappings]
 "->Balanstr." = ["139 Messestadt West", "139 Neuperlach Zentrum", "59 Ackermannbogen"]

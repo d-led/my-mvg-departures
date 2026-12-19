@@ -212,6 +212,7 @@ export class OnTheRunPoller {
     const suppressEmptyStopHeaders = new Set<string>();
     const orderedStopConfigs: StopConfiguration[] = [];
     const failures: StopFetchFailure[] = [];
+    const seenDepartureSets = new Set<string>();
 
     this.progress.begin(stationsInRange.length);
 
@@ -228,6 +229,17 @@ export class OnTheRunPoller {
           departures,
           this.config.excludeTransportTypes,
         );
+        const signature = departureSignature(includedDepartures);
+        if (includedDepartures.length > 0 && seenDepartureSets.has(signature)) {
+          console.log(
+            `[${this.pollerId}] Skipping ${station.name}: a nearer stop returned the same departures`,
+          );
+          this.progress.settle(true);
+          continue;
+        }
+        if (includedDepartures.length > 0) {
+          seenDepartureSets.add(signature);
+        }
 
         const subStops = this.config.smartSubStops
           ? this.deriveSubStops(includedDepartures)
@@ -926,6 +938,28 @@ export class OnTheRunPoller {
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Identifies one stop's departure list. VBB answers several nearby stop ids of
+ * the same station with the same departures; the second copy would repeat every
+ * row under another header, so a cycle shows each departure set once.
+ */
+function departureSignature(departures: Departure[]): string {
+  return departures
+    .map((departure) =>
+      [
+        departure.transportType,
+        departure.line,
+        departure.destination,
+        departure.time.getTime(),
+        departure.platform ?? "",
+        departure.stopPosition ?? "",
+        departure.stopPointGlobalId ?? "",
+      ].join("|"),
+    )
+    .sort()
+    .join(";");
 }
 
 /**

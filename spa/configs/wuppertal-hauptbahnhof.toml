@@ -38,6 +38,7 @@ api_provider = "vrr"
 max_departures_per_stop = 4
 max_departures_per_route = 2
 show_ungrouped = false
+# Hide long-distance trains (VRR reports ICE, IC and EC as "Express")
 exclude_transport_types = ["Express"]
 
 [routes.stops.direction_mappings]
@@ -64,6 +65,7 @@ max_departures_per_stop = 2
 max_departures_per_route = 1
 refresh_interval_seconds = 20
 smart_sub_stops = true
+# Hide long-distance trains here too (ICE/IC/EC arrive as "Express")
 exclude_transport_types = ["Express"]
 use_adapters = ["vrr"]
 random_header_colors = true

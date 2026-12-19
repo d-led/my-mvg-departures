@@ -21,6 +21,8 @@ header_background_brightness = 1.0
 [[routes]]
 path = "/"
 
+# filter by platform: `platform_filter` keeps one rail platform,
+# `stop_position_filter` keeps one bus/tram stand (VBB numbers both).
 # U-Bahn platform 1: U7 toward Rudow, U9 toward Rathaus Steglitz
 [[routes.stops]]
 station_id = "900044201" # U Berliner Str. (Berlin)

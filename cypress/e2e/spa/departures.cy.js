@@ -111,6 +111,21 @@ const CONFIG_TOML_SINGLE_ATTEMPT = CONFIG_TOML.replace(
 );
 
 describe("SPA departures", () => {
+  it("shortens stop headers with the display word replacements", () => {
+    stubStationLookups();
+    stubDepartures();
+    openSpa(
+      CONFIG_TOML.replace(
+        "refresh_interval_seconds = 20",
+        'refresh_interval_seconds = 20\n\n[display.word_replacements]\n"Giesing" = "Gi"',
+      ),
+    );
+
+    cy.get("#departures .direction-header", { timeout: 15000 })
+      .should("contain", "Gi")
+      .and("not.contain", "Giesing");
+  });
+
   it("shows the departures of the healthy stops when one stop is down", () => {
     stubStationLookups();
     stubDepartures({ failingStops: [STOP_THAT_FAILS] });

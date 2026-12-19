@@ -603,6 +603,66 @@ describe("OnTheRunPoller progress", () => {
     );
   });
 
+  it("shows a nearby stop once when VBB returns the same departures for another stop id", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({
+          departures: [
+            vbbDeparture({
+              direction: "Rudow",
+              platform: "1 (U7)",
+              line: "U7",
+              product: "subway",
+            }),
+          ],
+        }),
+      ),
+    );
+    const updates: PollCycleResult[] = [];
+    const stops: NearbyStation[] = [
+      {
+        id: "900043172",
+        name: "U Blissestr./Uhlandstr. (Berlin)",
+        latitude: 52.486,
+        longitude: 13.324,
+        distanceMeters: 139,
+      },
+      {
+        id: "900041102",
+        name: "U Blissestr. (Berlin)",
+        latitude: 52.487,
+        longitude: 13.323,
+        distanceMeters: 235,
+      },
+    ];
+
+    const poller = new OnTheRunPoller(
+      nearbySourceForStations(stops, "vbb"),
+      emptyCache(),
+      {
+        radiusMeters: 250,
+        maxDeparturesPerStop: 4,
+        maxDeparturesPerRoute: 2,
+      },
+      { onUpdate: (result) => updates.push(result), onError: () => {} },
+      undefined,
+      [],
+      { attempts: 1, delayMs: 0 },
+    );
+    poller.setFixedLocation({ latitude: 52.486, longitude: 13.324 });
+
+    await poller.start();
+    poller.stop();
+
+    expect(updates[0].groups.map((group) => group.stopName)).toEqual([
+      "U Blissestr./Uhlandstr. (Berlin) (139 m)",
+    ]);
+    expect(
+      updates[0].groups.flatMap((group) => group.departures).map((d) => d.line),
+    ).toEqual(["U7"]);
+  });
+
   it("hides excluded transport types before splitting a stop into platforms", async () => {
     vi.stubGlobal(
       "fetch",

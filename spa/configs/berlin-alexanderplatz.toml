@@ -24,6 +24,10 @@ font_scaling_factor_when_filling = 0.92
 random_header_colors = true
 header_background_brightness = 1.0
 
+# Near a stop the headers repeat its long name; "Alex" keeps them on a phone
+[display.word_replacements]
+"Alexanderplatz" = "Alex"
+
 [[routes]]
 path = "/"
 
@@ -47,11 +51,12 @@ show_ungrouped = false
 ]
 
 # The "Next to me" page: the stops around you, read from the VBB API.
-# Alexanderplatz returns several nearby stop ids, so keep one group per stop.
+# Alexanderplatz returns several nearby stop ids; keep one group per stop and
+# let the board show a useful list from each.
 [[on_the_run]]
 radius_meters = 250
-max_departures_per_stop = 2
-max_departures_per_route = 1
+max_departures_per_stop = 4
+max_departures_per_route = 2
 refresh_interval_seconds = 20
 smart_sub_stops = false
 use_adapters = ["vbb"]

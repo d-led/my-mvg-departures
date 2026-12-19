@@ -9,6 +9,7 @@
     describeFetchProgress,
     describeRetryWait,
   } from "../utils/progress-message.js";
+  import { replaceWords } from "../utils/word-replacements.js";
 
   let {
     groupedDepartures = [],
@@ -114,18 +115,24 @@
   }
 
 
+  /** The stop name as the board prints it, after the display word replacements. */
+  function shownStopName(group: GroupedDepartures): string {
+    return replaceWords(group.stopName, display?.wordReplacements);
+  }
+
   function getHeaderText(group: any): string {
+    const stopName = shownStopName(group);
     // For stops without departures, header is just the stop name (matches Python template line 140: {{ stop_name }})
     if (group.departures.length === 0) {
-      return group.stopName;
+      return stopName;
     }
     // Format: "StopName → DirectionName" (matches Python - no time suffix)
     // Strip "->" prefix from direction name (matches Python: direction_clean = group.direction_name.lstrip("->"))
     const directionClean = String(group.directionName ?? "").replace(/^->/, "").trim();
     if (!directionClean) {
-      return group.stopName;
+      return stopName;
     }
-    return `${group.stopName} → ${directionClean}`;
+    return `${stopName} → ${directionClean}`;
   }
 
   /**
@@ -339,13 +346,13 @@
       >
         {#if groupIndex === 0}
           <span class="direction-header-text">
-            <a href={getMapsUrl(group)} class="direction-header-link" target="_blank" rel="noopener noreferrer" aria-label="Open {group.stopName} in Google Maps">{getHeaderText(group)}</a>
+            <a href={getMapsUrl(group)} class="direction-header-link" target="_blank" rel="noopener noreferrer" aria-label="Open {shownStopName(group)} in Google Maps">{getHeaderText(group)}</a>
           </span>
           <div class="direction-header-time status-header-item" id="datetime-display" aria-label="Current date and time: {currentDateTime}">
             {currentDateTime}
           </div>
         {:else}
-          <a href={getMapsUrl(group)} class="direction-header-link" target="_blank" rel="noopener noreferrer" aria-label="Open {group.stopName} in Google Maps">{getHeaderText(group)}</a>
+          <a href={getMapsUrl(group)} class="direction-header-link" target="_blank" rel="noopener noreferrer" aria-label="Open {shownStopName(group)} in Google Maps">{getHeaderText(group)}</a>
         {/if}
       </h2>
       {#if group.departures.length === 0}
