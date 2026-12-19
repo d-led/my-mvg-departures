@@ -15,7 +15,9 @@ tablet or wall display.
 The repository also carries an older Python/PyView server and an Inky e-paper
 version; see [docs/other-versions.md](docs/other-versions.md).
 
-![Giesing departures screenshot](./docs/img/giesing-screenshot.png)
+![Giesing departures screenshot](./docs/img/giesing-mobile.png)
+
+![Departures within 250m screenshot](./docs/img/next-to-me-mobile.png)
 
 ## SPA features
 
