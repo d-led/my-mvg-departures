@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import type { GroupedDepartures, DisplayConfiguration } from "../domain/models/index.js";
   import type { Departure } from "../domain/models/departure.js";
   import type { PollProgress } from "../domain/models/poll-progress.js";
@@ -158,6 +158,74 @@
     }
     return parts.join(", ");
   }
+
+  /** A row carries something to explain: notices, a moved platform, or both. */
+  function hasNotice(departure: Departure): boolean {
+    return departure.messages.length > 0 || departure.platformChanged;
+  }
+
+  function noticeTriggerLabel(departure: Departure): string {
+    const notices = [
+      ...(departure.platformChanged ? ["platform changed"] : []),
+      ...departure.messages,
+    ];
+    return `Show notice for ${departure.line} to ${departure.destination}: ${notices.join(". ")}`;
+  }
+
+  interface ActiveNotice {
+    transportType: string;
+    line: string;
+    destination: string;
+    platformChanged: boolean;
+    messages: string[];
+  }
+
+  const NOTICE_VISIBLE_MS = 6000;
+  let activeNotice = $state<ActiveNotice | null>(null);
+  let noticeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function showNotice(departure: Departure): void {
+    clearNoticeTimer();
+    activeNotice = {
+      transportType: departure.transportType,
+      line: departure.line,
+      destination: departure.destination,
+      platformChanged: departure.platformChanged,
+      messages: [...departure.messages],
+    };
+    noticeTimer = setTimeout(dismissNotice, NOTICE_VISIBLE_MS);
+  }
+
+  function dismissNotice(): void {
+    clearNoticeTimer();
+    activeNotice = null;
+  }
+
+  function clearNoticeTimer(): void {
+    if (noticeTimer !== null) {
+      clearTimeout(noticeTimer);
+      noticeTimer = null;
+    }
+  }
+
+  function noticeAnnouncement(notice: ActiveNotice): string {
+    const parts = [
+      `${notice.transportType} ${notice.line} to ${notice.destination}`,
+    ];
+    if (notice.platformChanged) {
+      parts.push("Platform changed");
+    }
+    parts.push(...notice.messages);
+    return parts.join(". ");
+  }
+
+  function handleWindowKeydown(event: KeyboardEvent): void {
+    if (event.key === "Escape" && activeNotice) {
+      dismissNotice();
+    }
+  }
+
+  onDestroy(clearNoticeTimer);
   /** Station coords cache (stationId -> { lat, lng }) for GPS map links. Populated by $effect. */
   let stationCoords = $state<Record<string, { lat: number; lng: number }>>({});
 
@@ -226,6 +294,8 @@
   });
 </script>
 
+<svelte:window onkeydown={handleWindowKeydown} />
+
 {#if groupedDepartures.length === 0}
   <div role="status" aria-live="polite" class="no-departures">
     {#if statusMessages.length > 0}
@@ -290,6 +360,14 @@
             role="listitem"
             aria-label={rowAriaLabel(departure)}
           >
+            {#if hasNotice(departure)}
+              <button
+                type="button"
+                class="notice-trigger"
+                aria-label={noticeTriggerLabel(departure)}
+                onclick={() => showNotice(departure)}
+              ></button>
+            {/if}
             <div class="route-container" aria-hidden="true">
               <span class="route-number">
                 {#if getRouteIconDisplay() === "icon_with_text"}
@@ -378,6 +456,31 @@
       {/if}
     </div>
   {/each}
+
+  {#if activeNotice}
+    <button
+      type="button"
+      class="notice-overlay"
+      aria-label="Close departure notice"
+      tabindex="-1"
+      onclick={dismissNotice}
+    >
+      <span class="notice-card">
+        <span class="notice-route">
+          {activeNotice.transportType}
+          {activeNotice.line} → {activeNotice.destination}
+        </span>
+        {#if activeNotice.platformChanged}
+          <span class="notice-line notice-platform">Platform changed</span>
+        {/if}
+        {#each activeNotice.messages as message, index (index)}
+          <span class="notice-line">{message}</span>
+        {/each}
+        <span class="notice-hint">Tap anywhere to close</span>
+      </span>
+    </button>
+    <div class="sr-only" role="alert">{noticeAnnouncement(activeNotice)}</div>
+  {/if}
 {/if}
 
 <style>
@@ -452,6 +555,7 @@
   }
 
   .departure-row {
+    position: relative;
     display: flex;
     align-items: center;
     padding: 0.2rem 0 0.2rem 0.75rem;
@@ -459,6 +563,120 @@
     min-height: 2.5rem;
     width: 100%;
     box-sizing: border-box;
+  }
+
+  .notice-trigger {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    z-index: 1;
+    touch-action: manipulation;
+  }
+
+  .notice-trigger:hover {
+    background: rgba(217, 119, 6, 0.1);
+  }
+
+  .notice-trigger:active {
+    background: rgba(217, 119, 6, 0.18);
+  }
+
+  .notice-trigger:focus-visible {
+    outline: 3px solid #d97706;
+    outline-offset: -3px;
+  }
+
+  :global([data-theme="dark"]) .notice-trigger:hover {
+    background: rgba(251, 191, 36, 0.12);
+  }
+
+  :global([data-theme="dark"]) .notice-trigger:active {
+    background: rgba(251, 191, 36, 0.2);
+  }
+
+  .notice-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: clamp(1rem, 4vw, 3rem);
+    border: 0;
+    background: rgba(0, 0, 0, 0.65);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .notice-overlay:focus-visible {
+    outline: 3px solid #fbbf24;
+    outline-offset: -3px;
+  }
+
+  .notice-card {
+    display: block;
+    max-width: min(48rem, 100%);
+    max-height: 100%;
+    overflow-y: auto;
+    padding: clamp(1.25rem, 3vw, 2.5rem);
+    border-radius: 0.75rem;
+    border-left: 0.5rem solid #d97706;
+    background: #ffffff;
+    color: #111827;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+    text-align: left;
+    white-space: normal;
+    line-height: 1.35;
+  }
+
+  :global([data-theme="dark"]) .notice-card {
+    background: #2b333d;
+    color: #f9fafb;
+  }
+
+  .notice-route {
+    display: block;
+    margin-bottom: 0.75rem;
+    font-size: clamp(1rem, 1.6vw, 1.5rem);
+    font-weight: 600;
+    color: #6b7280;
+  }
+
+  :global([data-theme="dark"]) .notice-route {
+    color: #9ca3af;
+  }
+
+  .notice-line {
+    display: block;
+    margin-top: 0.5rem;
+    font-size: clamp(1.25rem, 2.4vw, 2.25rem);
+    font-weight: 500;
+  }
+
+  .notice-platform {
+    color: #d97706;
+    font-weight: 700;
+  }
+
+  .notice-hint {
+    display: block;
+    margin-top: 1.25rem;
+    font-size: clamp(0.85rem, 1.3vw, 1rem);
+    color: #6b7280;
+  }
+
+  :global([data-theme="dark"]) .notice-hint {
+    color: #9ca3af;
   }
 
   .departure-row.cancelled {

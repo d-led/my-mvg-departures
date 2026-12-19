@@ -204,6 +204,56 @@ describe("SPA departures", () => {
       .first()
       .should("have.attr", "aria-label")
       .and("contain", "Fährt nur bis Giesing");
+
+    cy.get("#departures .notice-trigger", { timeout: 15000 }).first().click();
+    cy.get("#departures .notice-overlay")
+      .should("be.visible")
+      .and("contain", "S5")
+      .and("contain", "Platform changed")
+      .and("contain", "Fährt nur bis Giesing")
+      .and("contain", "Reparatur an einem Signal");
+    cy.get("#departures .notice-overlay").click();
+    cy.get("#departures .notice-overlay").should("not.exist");
+
+    cy.get("#departures .notice-trigger").first().click();
+    cy.get("#departures .notice-overlay").should("be.visible");
+    cy.get("body").type("{esc}");
+    cy.get("#departures .notice-overlay").should("not.exist");
+  });
+
+  it("hides a departure notice by itself after a few seconds", () => {
+    stubStationLookups();
+    cy.intercept(
+      { method: "GET", url: "**/api/bgw-pt/v3/departures*" },
+      (request) => {
+        const [departure] = mvgDepartures();
+        request.reply({
+          statusCode: 200,
+          body: [
+            departure,
+            {
+              ...departure,
+              destination: "Klinikum Großhadern",
+              messages: ["Fährt nur bis Giesing"],
+            },
+          ],
+        });
+      },
+    );
+    openSpa();
+
+    cy.get("#departures .notice-trigger", { timeout: 15000 }).should(
+      "have.length.at.least",
+      1,
+    );
+    cy.clock();
+    cy.get("#departures .notice-trigger").first().click();
+    cy.get("#departures .notice-overlay")
+      .should("be.visible")
+      .and("contain", "Fährt nur bis Giesing");
+
+    cy.tick(6000);
+    cy.get("#departures .notice-overlay").should("not.exist");
   });
 
   it("says how far a slow refresh has got while the screen is empty", () => {
