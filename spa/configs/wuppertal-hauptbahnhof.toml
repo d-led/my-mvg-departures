@@ -30,33 +30,133 @@ url = "https://my-mvg-departures-cors-proxy.d-led.workers.dev"
 [[routes]]
 path = "/"
 
+# Schwebebahn: one group per direction (the word replacement strips
+# "Schwebebahn" from the rows so the direction stays readable).
 [[routes.stops]]
-# Found with: XML_STOPFINDER_REQUEST?outputFormat=JSON&name_sf=Wuppertal%20Hauptbahnhof
 station_id = "de:05124:11376" # Wuppertal Hbf
 station_name = "Wuppertal Hbf"
 api_provider = "vrr"
-max_departures_per_stop = 4
+max_departures_per_stop = 2
 max_departures_per_route = 2
 show_ungrouped = false
-# Hide long-distance trains (VRR reports ICE, IC and EC as "Express")
-exclude_transport_types = ["Express"]
 
 [routes.stops.direction_mappings]
-# Schwebebahn: one group per direction (the adapter strips the word "Schwebebahn")
 "->Vohwinkel" = ["Bahn W-Vohwinkel"]
 "->Oberbarmen" = ["Bahn W-Oberbarmen"]
-# S-Bahn: S7, S8 and S9
-"->S-Bahn" = ["S-Bahn"]
-# Regional trains in the Barmen direction (east)
-"->Barmen" = [
-  "Wuppertal Oberbarmen",
-  "Hagen Hbf",
-  "Hamm (Westf.) Hbf",
-  "Münster (Westf) Hbf",
-  "Dortmund Hbf",
-]
-# Buses: at most two per line, four rows in total
-"->Busse" = ["Bus"]
+
+# Railway platforms 1-5 (S-Bahn and regional trains). VRR reports railway
+# platforms and bus stands in the same `platform` field, so the rail groups
+# exclude buses and the bus groups keep only buses.
+[[routes.stops]]
+station_id = "de:05124:11376"
+station_name = "Wuppertal Hbf"
+api_provider = "vrr"
+platform_filter = 1
+ungrouped_title = "Platform 1"
+exclude_transport_types = ["Bus", "Express"]
+max_departures_per_stop = 2
+max_departures_per_route = 2
+show_ungrouped = true
+
+[[routes.stops]]
+station_id = "de:05124:11376"
+station_name = "Wuppertal Hbf"
+api_provider = "vrr"
+platform_filter = 2
+ungrouped_title = "Platform 2"
+exclude_transport_types = ["Bus", "Express"]
+max_departures_per_stop = 2
+max_departures_per_route = 2
+show_ungrouped = true
+
+[[routes.stops]]
+station_id = "de:05124:11376"
+station_name = "Wuppertal Hbf"
+api_provider = "vrr"
+platform_filter = 3
+ungrouped_title = "Platform 3"
+exclude_transport_types = ["Bus", "Express"]
+max_departures_per_stop = 2
+max_departures_per_route = 2
+show_ungrouped = true
+
+[[routes.stops]]
+station_id = "de:05124:11376"
+station_name = "Wuppertal Hbf"
+api_provider = "vrr"
+platform_filter = 4
+ungrouped_title = "Platform 4"
+exclude_transport_types = ["Bus", "Express"]
+max_departures_per_stop = 2
+max_departures_per_route = 2
+show_ungrouped = true
+
+[[routes.stops]]
+station_id = "de:05124:11376"
+station_name = "Wuppertal Hbf"
+api_provider = "vrr"
+platform_filter = 5
+ungrouped_title = "Platform 5"
+exclude_transport_types = ["Bus", "Express"]
+max_departures_per_stop = 2
+max_departures_per_route = 2
+show_ungrouped = true
+
+# Bus stands 1-5: hide trains and long-distance services so only buses remain.
+[[routes.stops]]
+station_id = "de:05124:11376"
+station_name = "Wuppertal Hbf"
+api_provider = "vrr"
+platform_filter = 1
+ungrouped_title = "Bus stand 1"
+exclude_transport_types = ["S-Bahn", "Regional", "Bahn", "Express", "Tram", "U-Bahn"]
+max_departures_per_stop = 2
+max_departures_per_route = 2
+show_ungrouped = true
+
+[[routes.stops]]
+station_id = "de:05124:11376"
+station_name = "Wuppertal Hbf"
+api_provider = "vrr"
+platform_filter = 2
+ungrouped_title = "Bus stand 2"
+exclude_transport_types = ["S-Bahn", "Regional", "Bahn", "Express", "Tram", "U-Bahn"]
+max_departures_per_stop = 2
+max_departures_per_route = 2
+show_ungrouped = true
+
+[[routes.stops]]
+station_id = "de:05124:11376"
+station_name = "Wuppertal Hbf"
+api_provider = "vrr"
+platform_filter = 3
+ungrouped_title = "Bus stand 3"
+exclude_transport_types = ["S-Bahn", "Regional", "Bahn", "Express", "Tram", "U-Bahn"]
+max_departures_per_stop = 2
+max_departures_per_route = 2
+show_ungrouped = true
+
+[[routes.stops]]
+station_id = "de:05124:11376"
+station_name = "Wuppertal Hbf"
+api_provider = "vrr"
+platform_filter = 4
+ungrouped_title = "Bus stand 4"
+exclude_transport_types = ["S-Bahn", "Regional", "Bahn", "Express", "Tram", "U-Bahn"]
+max_departures_per_stop = 2
+max_departures_per_route = 2
+show_ungrouped = true
+
+[[routes.stops]]
+station_id = "de:05124:11376"
+station_name = "Wuppertal Hbf"
+api_provider = "vrr"
+platform_filter = 5
+ungrouped_title = "Bus stand 5"
+exclude_transport_types = ["S-Bahn", "Regional", "Bahn", "Express", "Tram", "U-Bahn"]
+max_departures_per_stop = 2
+max_departures_per_route = 2
+show_ungrouped = true
 
 # The "Next to me" page: the stops around you, read from the VRR API.
 # Split Wuppertal Hbf into its platforms and bus stands, then show up to two
