@@ -499,7 +499,10 @@
       
       // Create composite repository that routes to correct API per stop
       // This matches the Python version's CompositeDepartureRepository behavior
-      departureRepository = new CompositeDepartureRepository(route.stops);
+      departureRepository = new CompositeDepartureRepository(
+        route.stops,
+        config?.proxy?.url,
+      );
       unsupportedProviders = departureRepository.getUnsupportedProviders();
       groupingService = new DepartureGroupingService(departureRepository);
       
@@ -638,7 +641,7 @@
     refreshIntervalSeconds = refreshInterval;
 
     const newPoller = new OnTheRunPoller(
-      nearbySourceResolver(onTheRunConfig.useAdapters),
+      nearbySourceResolver(onTheRunConfig.useAdapters, config?.proxy?.url),
       cache,
       onTheRunConfig,
       {
@@ -681,6 +684,7 @@
       route.display,
       collectConfiguredStops(config),
       retryPolicyFromDisplay(route.display),
+      config?.proxy?.url,
     );
 
     onTheRunPoller = newPoller;

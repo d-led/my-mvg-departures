@@ -44,6 +44,10 @@ route_icon_display = "icon_with_text"
 # Show the planned time plus a separate delay indicator instead of the expected time
 split_show_delay = false
 
+# CORS proxy for APIs without CORS headers (VRR, official BVG search)
+[proxy]
+url = "https://my-mvg-departures-cors-proxy.d-led.workers.dev"
+
 # Font sizes in rem; the app scales them down while filling the vertical space
 font_size_route_number = "4rem"
 font_size_destination = "3.5rem"

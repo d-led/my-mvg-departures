@@ -27,18 +27,21 @@ interface Coordinates {
 }
 
 /** Adapters that can find stops near a coordinate. MVG is the default network. */
-const NEARBY_FINDERS: Record<string, () => NearbyStationRepository> = {
+const NEARBY_FINDERS: Record<
+  string,
+  (proxyUrl?: string) => NearbyStationRepository
+> = {
   mvg: () => new MvgStationRepository(),
   vbb: () => new VbbStationRepository(),
-  bvg: () => new BvgStationRepository(),
-  vrr: () => new VrrStationRepository(),
+  bvg: (proxyUrl) => new BvgStationRepository(proxyUrl),
+  vrr: (proxyUrl) => new VrrStationRepository(proxyUrl),
 };
 
 /** "auto" asks the position to choose; an empty list means the same. */
 const AUTOMATIC = "auto";
 
-function sourceFor(adapter: string): NearbySource {
-  return { adapter, repository: NEARBY_FINDERS[adapter]() };
+function sourceFor(adapter: string, proxyUrl?: string): NearbySource {
+  return { adapter, repository: NEARBY_FINDERS[adapter](proxyUrl) };
 }
 
 /**
@@ -53,6 +56,7 @@ function sourceFor(adapter: string): NearbySource {
 export function nearbySourceFor(
   useAdapters: readonly string[] | undefined,
   position?: Coordinates,
+  proxyUrl?: string,
 ): NearbySource {
   const requested = (useAdapters ?? []).map((adapter) => adapter.toLowerCase());
   const named = requested.filter((name) => name !== AUTOMATIC);
@@ -65,13 +69,13 @@ export function nearbySourceFor(
       position.longitude,
     );
     if (regional) {
-      return sourceFor(regional);
+      return sourceFor(regional, proxyUrl);
     }
   }
 
   const adapter = named.find((name) => name in NEARBY_FINDERS);
   if (adapter) {
-    return sourceFor(adapter);
+    return sourceFor(adapter, proxyUrl);
   }
 
   if (named.length > 0) {
@@ -84,13 +88,14 @@ export function nearbySourceFor(
     };
   }
 
-  return sourceFor("mvg");
+  return sourceFor("mvg", proxyUrl);
 }
 
 /** Resolves the source for the position the browser reports on each poll. */
 export function nearbySourceResolver(
   useAdapters: readonly string[] | undefined,
+  proxyUrl?: string,
 ): NearbySourceResolver {
   return (latitude, longitude) =>
-    nearbySourceFor(useAdapters, { latitude, longitude });
+    nearbySourceFor(useAdapters, { latitude, longitude }, proxyUrl);
 }

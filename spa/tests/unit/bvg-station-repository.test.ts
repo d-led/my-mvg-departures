@@ -33,6 +33,18 @@ describe("BvgStationRepository", () => {
     vi.unstubAllGlobals();
   });
 
+  it("uses the configured CORS proxy when one is set", async () => {
+    const fetchMock = stubFetch([]);
+
+    await new BvgStationRepository("https://proxy.example/").searchStations(
+      "Alexanderplatz",
+    );
+
+    expect(String(fetchMock.mock.calls[0]![0])).toContain(
+      "https://proxy.example/bvg/api/search/v1/locations/byName/de",
+    );
+  });
+
   it("finds a stop through the proxied official BVG search by name", async () => {
     const fetchMock = stubFetch([
       {

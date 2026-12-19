@@ -22,7 +22,7 @@ import {
 } from "./toml-sections.js";
 
 /** Tables the SPA reads; anything else is server-only. */
-const SPA_TABLES = new Set(["display", "routes", "on_the_run"]);
+const SPA_TABLES = new Set(["display", "proxy", "routes", "on_the_run"]);
 
 /** Tables that hold the legacy spelling of the route at "/". */
 const LEGACY_STOPS_TABLE = "stops";

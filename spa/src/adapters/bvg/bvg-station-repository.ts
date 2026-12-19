@@ -7,7 +7,7 @@ import type {
   StationSearchRepository,
 } from "../../domain/ports/station-search-repository.js";
 import { fetchWithTimeout } from "../../utils/http.js";
-import { BVG_SEARCH_BASE } from "../provider-endpoints.js";
+import { bvgSearchBase } from "../provider-endpoints.js";
 
 const DE_SEGMENT = "de";
 
@@ -29,12 +29,14 @@ interface BvgApiLocation {
 export class BvgStationRepository
   implements NearbyStationRepository, StationSearchRepository
 {
+  constructor(private readonly proxyUrl?: string) {}
+
   async getNearbyStations(
     latitude: number,
     longitude: number,
   ): Promise<NearbyStation[]> {
     const url = new URL(
-      `${BVG_SEARCH_BASE}/locations/byCoordinates/${DE_SEGMENT}`,
+      `${bvgSearchBase(this.proxyUrl)}/locations/byCoordinates/${DE_SEGMENT}`,
     );
     url.searchParams.set("latitude", String(latitude));
     url.searchParams.set("longitude", String(longitude));
@@ -60,7 +62,9 @@ export class BvgStationRepository
     if (trimmed === "") {
       return [];
     }
-    const url = new URL(`${BVG_SEARCH_BASE}/locations/byName/${DE_SEGMENT}`);
+    const url = new URL(
+      `${bvgSearchBase(this.proxyUrl)}/locations/byName/${DE_SEGMENT}`,
+    );
     url.searchParams.set("input", trimmed);
 
     const locations = await this.fetchLocations(url);

@@ -108,6 +108,15 @@
   const configStorage = new LocalStorageConfigStorage();
   const configParser = new ConfigParser();
 
+  /** The configured CORS proxy, read from the file being edited. */
+  const proxyUrl = $derived.by(() => {
+    try {
+      return configParser.parseToml(configText).proxy?.url;
+    } catch {
+      return undefined;
+    }
+  });
+
   function extractStationIdFromBlock(block: string): string | null {
     // Extract station_id from a [[stops]] block
     const match = block.match(/station_id\s*=\s*"([^"]+)"/);
@@ -1369,6 +1378,7 @@
       onCancel={() => (showWizard = false)}
       routeStopIdsByPath={wizardContext?.routeStopIdsByPath ?? {}}
       onTheRunDisabled={isOnTheRunRoute(getCurrentRoutePath())}
+      {proxyUrl}
     />
   {:else if showDeleteRoutes}
     <div class="modal-content delete-routes-content">
@@ -1747,6 +1757,7 @@
                 <ConfigPages
                   pages={configPages}
                   defaults={globalDisplay}
+                  {proxyUrl}
                   onReorder={reorderPage}
                   onRemovePage={deletePage}
                   onRemoveStop={deleteStop}

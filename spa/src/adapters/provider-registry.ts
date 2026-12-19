@@ -19,28 +19,34 @@ export const API_PROVIDERS: readonly { id: ApiProvider; label: string }[] = [
 ];
 
 /** The stop search an API provider answers with. */
-export function stationSearchFor(provider: string): StationSearchRepository {
+export function stationSearchFor(
+  provider: string,
+  proxyUrl?: string,
+): StationSearchRepository {
   switch (provider.toLowerCase()) {
     case "vbb":
       return new VbbStationRepository();
     case "bvg":
-      return new BvgStationRepository();
+      return new BvgStationRepository(proxyUrl);
     case "vrr":
-      return new VrrStationRepository();
+      return new VrrStationRepository(proxyUrl);
     default:
       return new MvgStationRepository();
   }
 }
 
 /** The departure source an API provider answers with. */
-export function departureRepositoryFor(provider: string): DepartureRepository {
+export function departureRepositoryFor(
+  provider: string,
+  proxyUrl?: string,
+): DepartureRepository {
   switch (provider.toLowerCase()) {
     case "vbb":
     case "bvg":
       // BVG's own stop ids are IBNRs, which the VBB departure endpoint reads.
       return new VbbDepartureRepository();
     case "vrr":
-      return new VrrDepartureRepository();
+      return new VrrDepartureRepository(proxyUrl);
     default:
       return new MvgDepartureRepository();
   }

@@ -13,6 +13,13 @@
     onCancel,
     routeStopIdsByPath,
     onTheRunDisabled,
+    proxyUrl,
+  }: {
+    onComplete: (result: WizardResult) => void;
+    onCancel: () => void;
+    routeStopIdsByPath: Record<string, string[]>;
+    onTheRunDisabled: boolean;
+    proxyUrl?: string;
   } = $props();
 
   // Removed unused errorMessage and errorTimeout for lint compliance
@@ -116,9 +123,10 @@
     searchError = null;
 
     try {
-      const stations = await stationSearchFor(searchProvider).searchStations(
-        searchQuery.trim(),
-      );
+      const stations = await stationSearchFor(
+        searchProvider,
+        proxyUrl,
+      ).searchStations(searchQuery.trim());
 
       if (stations.length > 0) {
         searchResults = stations.map((station) => ({
@@ -292,7 +300,7 @@
 
   async function fetchSubStopsFromDepartures(stopId: string, stopName: string) {
     try {
-      const repo = departureRepositoryFor(searchProvider);
+      const repo = departureRepositoryFor(searchProvider, proxyUrl);
       const departures = await repo.getDepartures(stopId, { limit: 100 });
       
       // Extract unique physical stops from departures

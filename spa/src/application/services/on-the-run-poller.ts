@@ -90,6 +90,7 @@ export class OnTheRunPoller {
     private readonly routeDisplay?: DisplayConfiguration,
     private readonly configuredStops: StopConfiguration[] = [],
     private readonly retryPolicy: RetryPolicy = DEFAULT_RETRY_POLICY,
+    private readonly proxyUrl?: string,
   ) {
     this.pollerId = `on-the-run-${Date.now()}-${Math.random().toString(36).substring(7)}`;
     this.progress = new PollProgressReporter((progress) =>
@@ -199,6 +200,7 @@ export class OnTheRunPoller {
     );
     const departureRepository = new CompositeDepartureRepository(
       baseStopConfigs,
+      this.proxyUrl,
     );
     this.callbacks.onUnsupportedProviders?.(
       departureRepository.getUnsupportedProviders(),

@@ -9,7 +9,21 @@ export const CORS_PROXY_BASE_URL =
 
 export const MVG_API_BASE = "https://www.mvg.de/api/bgw-pt/v3";
 export const VBB_API_BASE = "https://v6.bvg.transport.rest";
+
+/** Base URL of the configured CORS proxy, or the shared deployment. */
+export function corsProxyBaseUrl(proxyUrl?: string): string {
+  const configured = proxyUrl?.trim();
+  return (
+    configured && configured !== "" ? configured : CORS_PROXY_BASE_URL
+  ).replace(/\/+$/, "");
+}
+
 /** The official BVG search API, reached through the CORS proxy. */
-export const BVG_SEARCH_BASE = `${CORS_PROXY_BASE_URL}/bvg/api/search/v1`;
+export function bvgSearchBase(proxyUrl?: string): string {
+  return `${corsProxyBaseUrl(proxyUrl)}/bvg/api/search/v1`;
+}
+
 /** VRR's HAFAS EFA, reached through the CORS proxy. */
-export const VRR_API_BASE = `${CORS_PROXY_BASE_URL}/vrr`;
+export function vrrApiBase(proxyUrl?: string): string {
+  return `${corsProxyBaseUrl(proxyUrl)}/vrr`;
+}

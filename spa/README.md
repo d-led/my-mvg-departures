@@ -59,6 +59,10 @@ Everything is per user, so the file holds only what a browser renders:
 title = "Giesing Departures"
 refresh_interval_seconds = 20
 
+# CORS proxy for APIs without CORS headers (VRR, official BVG search)
+[proxy]
+url = "https://my-mvg-departures-cors-proxy.d-led.workers.dev"
+
 # One screen per route; `path` is the URL fragment (/#/work)
 [[routes]]
 path = "/"
@@ -126,7 +130,9 @@ Brandenburg read VBB, Bavaria reads MVG, anywhere else falls back to MVG. Name a
 provider explicitly where the position cannot tell: `use_adapters = ["vrr"]` for
 Wuppertal and the rest of NRW (VRR EFA, through the CORS proxy) and
 `use_adapters = ["bvg"]` for the official BVG stop search in Berlin (also through
-the proxy).
+the proxy). `smart_sub_stops = true` splits a large nearby stop into its rail
+platforms and bus stands; it is off unless enabled, and the demo samples set it
+explicitly.
 
 The config dialog's stop search and the wizard ask which API to search before a
 stop name is typed, and write `api_provider` for VBB, BVG and VRR stops; MVG stays
@@ -335,7 +341,13 @@ extra fixed targets. Deploy from the repository root with `./scripts/deploy-cors
 `cd workers/cors-proxy && npm install && npx cf deploy`, `npx wrangler deploy`, or paste the
 snippet into the dashboard). Our deployed instance is
 `https://my-mvg-departures-cors-proxy.d-led.workers.dev` (`/bvg/...` and `/vrr/...`); `OPTIONS`
-is answered at the edge before any upstream call and cached by the browser for 24 hours.
+is answered at the edge before any upstream call and cached by the browser for 24 hours. To use
+your own deployment, set its base URL in the config:
+
+```toml
+[proxy]
+url = "https://my-mvg-departures-cors-proxy.d-led.workers.dev"
+```
 
 ## Architecture
 

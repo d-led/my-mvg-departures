@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   nearbySourceFor,
   nearbySourceResolver,
@@ -91,5 +91,30 @@ describe("nearbySourceFor", () => {
 
     expect(resolve(52.52, 13.405).adapter).toBe("vbb");
     expect(resolve(48.1372, 11.5756).adapter).toBe("mvg");
+  });
+
+  it("passes the configured proxy URL to the proxy-backed finders", async () => {
+    const fetchMock = vi.fn<(url: string) => Promise<Response>>(
+      async () =>
+        ({
+          ok: true,
+          json: async () => ({ stopFinder: { itdOdvAssignedStops: [] } }),
+        }) as Response,
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const source = nearbySourceFor(
+        ["vrr"],
+        undefined,
+        "https://proxy.example/",
+      );
+      await source.repository.getNearbyStations(51.255, 7.149);
+
+      expect(String(fetchMock.mock.calls[0]![0])).toContain(
+        "https://proxy.example/vrr/XML_STOPFINDER_REQUEST",
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

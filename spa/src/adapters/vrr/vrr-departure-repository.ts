@@ -2,7 +2,7 @@ import type { DepartureRepository } from "../../domain/ports/departure-repositor
 import type { Departure } from "../../domain/models/departure.js";
 import { createDeparture } from "../../domain/models/departure.js";
 import { fetchWithTimeout } from "../../utils/http.js";
-import { VRR_API_BASE } from "../provider-endpoints.js";
+import { vrrApiBase } from "../provider-endpoints.js";
 import {
   asArray,
   type VrrApiDeparture,
@@ -16,6 +16,8 @@ import {
  * header, so the request goes through the CORS proxy (`/vrr`).
  */
 export class VrrDepartureRepository implements DepartureRepository {
+  constructor(private readonly proxyUrl?: string) {}
+
   async getDepartures(
     stationId: string,
     options?: {
@@ -26,7 +28,7 @@ export class VrrDepartureRepository implements DepartureRepository {
     },
   ): Promise<Departure[]> {
     const limit = options?.limit ?? 20;
-    const url = new URL(`${VRR_API_BASE}/XML_DM_REQUEST`);
+    const url = new URL(`${vrrApiBase(this.proxyUrl)}/XML_DM_REQUEST`);
     url.searchParams.set("outputFormat", "JSON");
     url.searchParams.set("language", "de");
     url.searchParams.set("type_dm", "any");

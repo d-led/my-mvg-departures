@@ -82,6 +82,34 @@ describe("CompositeDepartureRepository per-provider routing", () => {
     );
   });
 
+  it("uses the configured proxy URL for a VRR stop", async () => {
+    const fetchMock = vi.fn<(url: string) => Promise<Response>>(
+      async () =>
+        ({
+          ok: true,
+          status: 200,
+          json: async () => ({ departureList: [] }),
+        }) as Response,
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const repository = new CompositeDepartureRepository(
+      [
+        createStopConfiguration({
+          stationId: "de:05124:11376",
+          stationName: "Wuppertal Hbf",
+          apiProvider: "vrr",
+        }),
+      ],
+      "https://proxy.example/",
+    );
+    await repository.getDepartures("de:05124:11376", { limit: 5 });
+
+    expect(String(fetchMock.mock.calls[0]![0])).toContain(
+      "https://proxy.example/vrr/XML_DM_REQUEST",
+    );
+  });
+
   it("reads a BVG stop's departures from the VBB endpoint by its IBNR", async () => {
     const fetchMock = vi.fn<(url: string) => Promise<Response>>(
       async () =>

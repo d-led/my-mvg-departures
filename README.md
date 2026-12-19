@@ -6,8 +6,8 @@ A family of customizable dashboards for Munich public transport (MVG) departures
 2. **[SPA Version](https://d-led.github.io/my-mvg-departures/)** - Client-side Single Page Application requiring no server (see [spa/README.md](spa/README.md))
 3. **[Inky E-Paper Version](./inky/)** - Static e-ink display for Raspberry Pi with Pimoroni Inky displays
 
-All versions are configured in TOML. The SPA reads the `[display]`, `[[routes]]` and
-`[[on_the_run]]` tables and ignores the server-only ones (`[api]`, `[inky]`, `[server]`);
+All versions are configured in TOML. The SPA reads the `[display]`, `[proxy]`, `[[routes]]`
+and `[[on_the_run]]` tables and ignores the server-only ones (`[api]`, `[inky]`, `[server]`);
 its config dialog can rewrite an older config into that shape in one step. The SPA version
 includes a **[configuration wizard](https://d-led.github.io/my-mvg-departures/)** that runs
 entirely in your browser - use it to generate your TOML config!

@@ -36,6 +36,18 @@ describe("VrrDepartureRepository", () => {
     vi.unstubAllGlobals();
   });
 
+  it("uses the configured CORS proxy when one is set", async () => {
+    const fetchMock = stubFetch({ departureList: [] });
+
+    await new VrrDepartureRepository("https://proxy.example/").getDepartures(
+      STATION_ID,
+    );
+
+    expect(String(fetchMock.mock.calls[0]![0])).toContain(
+      "https://proxy.example/vrr/XML_DM_REQUEST",
+    );
+  });
+
   it("asks the VRR departure monitor through the CORS proxy", async () => {
     const fetchMock = stubFetch({ departureList: [] });
 

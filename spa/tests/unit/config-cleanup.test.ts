@@ -41,6 +41,19 @@ station_name = "Giesing"
     expect(result.changed).toBe(true);
   });
 
+  it("keeps the proxy table because the SPA reads it", () => {
+    const toml = `
+[proxy]
+url = "https://proxy.example"
+`;
+
+    const result = cleanUpConfigToml(toml);
+
+    expect(result.changed).toBe(false);
+    expect(result.toml).toContain("[proxy]");
+    expect(result.toml).toContain("https://proxy.example");
+  });
+
   it("takes the comment block that documents a dropped table with it", () => {
     const toml = `
 [display]

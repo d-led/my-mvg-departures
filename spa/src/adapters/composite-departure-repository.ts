@@ -16,7 +16,10 @@ export class CompositeDepartureRepository implements DepartureRepository {
   private readonly stopConfigs: Map<string, StopConfiguration>;
   private readonly unsupportedProviders: Set<string> = new Set();
 
-  constructor(stopConfigs: StopConfiguration[]) {
+  constructor(
+    stopConfigs: StopConfiguration[],
+    private readonly proxyUrl?: string,
+  ) {
     // Build station_id to config mapping
     this.stopConfigs = new Map();
     for (const config of stopConfigs) {
@@ -63,7 +66,7 @@ export class CompositeDepartureRepository implements DepartureRepository {
     }
 
     if (provider === "vrr") {
-      return new VrrDepartureRepository();
+      return new VrrDepartureRepository(this.proxyUrl);
     }
 
     // Default to MVG (also handles "mvg" explicitly)

@@ -5,7 +5,7 @@ export type {
   RouteConfiguration,
   DisplayConfiguration,
 } from "./route-configuration.js";
-export type { AppConfig } from "./app-config.js";
+export type { AppConfig, ProxyConfiguration } from "./app-config.js";
 export type { OnTheRunConfiguration } from "./on-the-run-configuration.js";
 export type { StopFetchFailure } from "./stop-fetch-failure.js";
 export type { PollCycleResult } from "./poll-cycle-result.js";

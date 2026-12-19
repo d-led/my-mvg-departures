@@ -45,6 +45,7 @@
     onAddStop,
     onAddStops,
     onConvert,
+    proxyUrl,
   }: {
     pages: ConfigPage[];
     /** The file's own display settings, which every page inherits. */
@@ -65,6 +66,8 @@
     onAddStops: () => void;
     /** Turns a server-format file's stops into routes, as a reviewable edit. */
     onConvert: () => void;
+    /** The configured CORS proxy, for providers that need it. */
+    proxyUrl?: string;
   } = $props();
 
   /**
@@ -496,13 +499,16 @@
     linesLoading.set(id, true);
     linesProblem.delete(id);
     try {
-      const departures = await new CompositeDepartureRepository([
-        createStopConfiguration({
-          stationId: id,
-          stationName: stop.name,
-          apiProvider: stop.apiProvider ?? "mvg",
-        }),
-      ]).getDepartures(id, { limit: 100 });
+      const departures = await new CompositeDepartureRepository(
+        [
+          createStopConfiguration({
+            stationId: id,
+            stationName: stop.name,
+            apiProvider: stop.apiProvider ?? "mvg",
+          }),
+        ],
+        proxyUrl,
+      ).getDepartures(id, { limit: 100 });
       linesByStop.set(id, observedLines(departures));
     } catch (error) {
       linesProblem.set(
@@ -552,9 +558,10 @@
     isSearchingStops = true;
     stopSearchProblem = "";
     try {
-      const stations = await stationSearchFor(stopProvider).searchStations(
-        stopQuery,
-      );
+      const stations = await stationSearchFor(
+        stopProvider,
+        proxyUrl,
+      ).searchStations(stopQuery);
       stopMatches = stations.map((station) => ({
         stationId: station.id,
         stationName: station.name,

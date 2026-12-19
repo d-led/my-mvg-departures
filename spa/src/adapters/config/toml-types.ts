@@ -75,8 +75,13 @@ export interface TomlOnTheRunData {
   random_header_colors?: boolean;
 }
 
+export interface TomlProxyData {
+  url?: string;
+}
+
 export interface TomlData {
   display?: TomlDisplayData;
+  proxy?: TomlProxyData;
   routes?: TomlRouteData[];
   /**
    * Legacy layout: stops outside of a route, rendered as the route at "/".

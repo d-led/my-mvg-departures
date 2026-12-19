@@ -258,4 +258,19 @@ exclude_transport_types = ["Express"]
 
     expect(config.onTheRun?.useAdapters).toEqual(["auto"]);
   });
+
+  it("leaves sub-stop grouping off unless the config asks for it", () => {
+    const config = parser.parseToml("[[on_the_run]]\nradius_meters = 50\n");
+
+    expect(config.onTheRun?.smartSubStops).toBe(false);
+  });
+
+  it("parses the CORS proxy URL", () => {
+    const config = parser.parseToml(`
+[proxy]
+url = " https://proxy.example "
+`);
+
+    expect(config.proxy).toEqual({ url: "https://proxy.example" });
+  });
 });

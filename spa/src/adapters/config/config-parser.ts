@@ -3,6 +3,7 @@ import type {
   AppConfig,
   RouteConfiguration,
   DisplayConfiguration,
+  ProxyConfiguration,
   StopConfiguration,
   OnTheRunConfiguration,
 } from "../../domain/models/index.js";
@@ -13,6 +14,7 @@ import type {
   TomlStopData,
   TomlDisplayData,
   TomlOnTheRunData,
+  TomlProxyData,
 } from "./toml-types.js";
 
 /** Path of the geolocation route; never written as a `[[routes]]` path. */
@@ -55,7 +57,15 @@ export class ConfigParser {
       routes.push(this.onTheRunRoute(onTheRun, display));
     }
 
-    return { display, routes, onTheRun };
+    const proxy = this.parseProxy(data.proxy);
+    return { display, ...(proxy ? { proxy } : {}), routes, onTheRun };
+  }
+
+  private parseProxy(
+    proxyData?: TomlProxyData,
+  ): ProxyConfiguration | undefined {
+    const url = typeof proxyData?.url === "string" ? proxyData.url.trim() : "";
+    return url !== "" ? { url } : undefined;
   }
 
   /**
@@ -222,7 +232,7 @@ export class ConfigParser {
       // No list means the position chooses the regional API.
       useAdapters: entry.use_adapters ?? ["auto"],
       usePreciseLocation: entry.use_precise_location ?? true,
-      smartSubStops: entry.smart_sub_stops ?? true,
+      smartSubStops: entry.smart_sub_stops ?? false,
       excludeTransportTypes: entry.exclude_transport_types,
       randomHeaderColors: entry.random_header_colors,
     };

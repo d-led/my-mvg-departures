@@ -7,7 +7,7 @@ import type {
   StationSearchRepository,
 } from "../../domain/ports/station-search-repository.js";
 import { fetchWithTimeout } from "../../utils/http.js";
-import { VRR_API_BASE } from "../provider-endpoints.js";
+import { vrrApiBase } from "../provider-endpoints.js";
 import {
   asArray,
   type VrrAssignedStop,
@@ -24,6 +24,8 @@ const COORD_FORMAT = "WGS84[DD.ddddd]";
 export class VrrStationRepository
   implements NearbyStationRepository, StationSearchRepository
 {
+  constructor(private readonly proxyUrl?: string) {}
+
   async getNearbyStations(
     latitude: number,
     longitude: number,
@@ -84,7 +86,7 @@ export class VrrStationRepository
   }
 
   private stopFinderUrl(): URL {
-    const url = new URL(`${VRR_API_BASE}/XML_STOPFINDER_REQUEST`);
+    const url = new URL(`${vrrApiBase(this.proxyUrl)}/XML_STOPFINDER_REQUEST`);
     url.searchParams.set("outputFormat", "JSON");
     url.searchParams.set("language", "de");
     url.searchParams.set("coordOutputFormat", COORD_FORMAT);
