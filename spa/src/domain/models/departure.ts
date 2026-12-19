@@ -5,6 +5,8 @@ export interface Departure {
   platform: string | null;
   /** Bus stand / stop position, where the station has one (rail uses `platform`). */
   stopPosition: string | null;
+  /** The platform or stand differs from the planned one. */
+  platformChanged: boolean;
   isRealtime: boolean;
   line: string;
   destination: string;
@@ -21,6 +23,7 @@ export function createDeparture(data: {
   delaySeconds?: number | null;
   platform?: string | null;
   stopPosition?: string | null;
+  platformChanged?: boolean;
   isRealtime?: boolean;
   line: string;
   destination: string;
@@ -39,6 +42,7 @@ export function createDeparture(data: {
     delaySeconds: data.delaySeconds ?? null, // Match Python: defaults to None, not 0
     platform: data.platform ?? null,
     stopPosition: data.stopPosition ?? null,
+    platformChanged: data.platformChanged ?? false,
     isRealtime: data.isRealtime ?? false,
     line: data.line,
     destination: data.destination,

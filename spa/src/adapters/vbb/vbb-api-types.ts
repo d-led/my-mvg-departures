@@ -11,6 +11,8 @@ export interface VbbApiDestination {
 }
 
 export interface VbbApiRemark {
+  type?: string;
+  summary?: string;
   text?: string;
 }
 

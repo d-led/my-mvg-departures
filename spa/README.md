@@ -299,7 +299,7 @@ Follows the same ports and adapters pattern as the Python version:
 - **Domain Models**: `src/domain/models/` - Core data structures
 - **Ports**: `src/domain/ports/` - Interfaces (DepartureRepository, DepartureCache, ConfigStorage)
 - **Adapters**: `src/adapters/` - Implementations (MvgDepartureRepository, LocalStorageCache, etc.)
-- **Services**: `src/application/services/` - Business logic (DepartureGroupingService, ApiPoller)
+- **Services**: `src/application/services/` - Business logic (DepartureGroupingService, MultiStopPoller, OnTheRunPoller, PollLoop)
 
 ## Deployment
 

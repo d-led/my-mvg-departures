@@ -114,14 +114,35 @@ export class MvgDepartureRepository implements DepartureRepository {
       delaySeconds,
       platform,
       stopPosition,
+      platformChanged: result.platformChanged ?? false,
       isRealtime: result.realtime ?? false,
       line: result.label ?? "",
       destination: result.destination ?? "",
       transportType,
       icon,
       isCancelled: result.cancelled ?? false,
-      messages: result.messages ?? [],
+      messages: collectMessages(result),
       stopPointGlobalId: result.stopPointGlobalId ?? null,
     });
   }
+}
+
+/** Direct departure messages and incident infos, without duplicates. */
+function collectMessages(result: MvgApiDeparture): string[] {
+  const texts = [
+    ...(result.messages ?? []),
+    ...(result.infos ?? []).map((info) => info?.message),
+  ];
+  const seen = new Set<string>();
+  const messages: string[] = [];
+
+  for (const text of texts) {
+    const message = typeof text === "string" ? text.trim() : "";
+    if (message !== "" && !seen.has(message)) {
+      seen.add(message);
+      messages.push(message);
+    }
+  }
+
+  return messages;
 }

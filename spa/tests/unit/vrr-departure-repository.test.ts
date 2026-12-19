@@ -150,6 +150,29 @@ describe("VrrDepartureRepository", () => {
     });
   });
 
+  it("keeps the serving line's hints as messages", async () => {
+    stubFetch({
+      departureList: [
+        {
+          dateTime: vrrDateTime("2026", "12", "19", "17", "45"),
+          servingLine: {
+            number: "603",
+            name: "Bus",
+            motType: "5",
+            direction: "Wuppertal Hbf",
+            hints: [{ content: "Halt entfällt" }, "Ersatzverkehr"],
+          },
+        },
+      ],
+    });
+
+    const [departure] = await new VrrDepartureRepository().getDepartures(
+      STATION_ID,
+    );
+
+    expect(departure.messages).toEqual(["Halt entfällt", "Ersatzverkehr"]);
+  });
+
   it("reads a single departure the EFA JSON wrapper sends as an object", async () => {
     stubFetch({
       departureList: {

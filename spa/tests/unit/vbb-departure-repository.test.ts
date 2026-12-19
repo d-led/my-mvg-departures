@@ -97,6 +97,87 @@ describe("VbbDepartureRepository", () => {
     expect(departures[0].transportType).toBe("S-Bahn");
   });
 
+  it("keeps warning remarks as clean text and ignores static hints", async () => {
+    const when = new Date().toISOString();
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        departures: [
+          {
+            when,
+            plannedWhen: when,
+            line: { name: "S5", product: "suburban" },
+            direction: "Potsdam",
+            platform: "4",
+            remarks: [
+              { type: "hint", code: "FK", text: "Bicycle conveyance" },
+              {
+                type: "warning",
+                summary: "Disruption.",
+                text: 'Following a police operation &amp; delays.\n<a href="https://example.test">Mehr</a>',
+              },
+            ],
+          },
+        ],
+      }),
+    });
+
+    const [departure] = await repository.getDepartures("900100003");
+
+    expect(departure.messages).toEqual([
+      "Following a police operation & delays.",
+    ]);
+  });
+
+  it("notes a platform that differs from the planned platform", async () => {
+    const when = new Date().toISOString();
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        departures: [
+          {
+            when,
+            plannedWhen: when,
+            line: { name: "U5", product: "subway" },
+            direction: "Hauptbahnhof",
+            platform: "3",
+            plannedPlatform: "4",
+            remarks: [],
+          },
+        ],
+      }),
+    });
+
+    const [departure] = await repository.getDepartures("900100003");
+
+    expect(departure.platformChanged).toBe(true);
+    expect(departure.platform).toBe("3");
+  });
+
+  it("leaves a matching planned platform unmarked", async () => {
+    const when = new Date().toISOString();
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        departures: [
+          {
+            when,
+            plannedWhen: when,
+            line: { name: "U5", product: "subway" },
+            direction: "Hauptbahnhof",
+            platform: "2 (U5)",
+            plannedPlatform: "2 (U5)",
+            remarks: [],
+          },
+        ],
+      }),
+    });
+
+    const [departure] = await repository.getDepartures("900100003");
+
+    expect(departure.platformChanged).toBe(false);
+  });
+
   it("reads a Berlin bus stand as the stand number, not as a platform", async () => {
     const mockResponse = {
       departures: [

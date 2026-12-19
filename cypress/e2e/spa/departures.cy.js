@@ -156,6 +156,56 @@ describe("SPA departures", () => {
       .and("have.class", "stand");
   });
 
+  it("marks departures that carry notices and a changed platform", () => {
+    stubStationLookups();
+    cy.intercept(
+      { method: "GET", url: "**/api/bgw-pt/v3/departures*" },
+      (request) => {
+        const time = Date.now() + 5 * 60 * 1000;
+        request.reply({
+          statusCode: 200,
+          body: [
+            {
+              realtimeDepartureTime: time,
+              plannedDepartureTime: time,
+              delayInMinutes: 0,
+              platform: 1,
+              platformChanged: true,
+              realtime: true,
+              label: "S5",
+              destination: "Pasing",
+              transportType: "SBAHN",
+              cancelled: false,
+              messages: ["Fährt nur bis Giesing"],
+              infos: [
+                {
+                  message: "Reparatur an einem Signal",
+                  type: "INCIDENT",
+                  network: "ddb",
+                },
+              ],
+            },
+          ],
+        });
+      },
+    );
+    openSpa();
+
+    cy.get("#departures .departure-marker", { timeout: 15000 })
+      .first()
+      .invoke("attr", "title")
+      .should("contain", "Fährt nur bis Giesing")
+      .and("contain", "Reparatur an einem Signal");
+    cy.get("#departures .platform", { timeout: 15000 })
+      .first()
+      .should("have.class", "changed")
+      .and("have.attr", "title", "Platform changed");
+    cy.get("#departures .departure-row", { timeout: 15000 })
+      .first()
+      .should("have.attr", "aria-label")
+      .and("contain", "Fährt nur bis Giesing");
+  });
+
   it("says how far a slow refresh has got while the screen is empty", () => {
     stubStationLookups();
     cy.intercept(

@@ -14,6 +14,14 @@ export interface MvgApiDeparture {
   transportType: string;
   cancelled?: boolean;
   messages?: string[];
+  infos?: MvgApiInfo[];
+  platformChanged?: boolean;
   stationGlobalId?: string;
   stopPointGlobalId?: string;
+}
+
+export interface MvgApiInfo {
+  message?: string;
+  type?: string;
+  network?: string;
 }

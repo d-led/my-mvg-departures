@@ -137,4 +137,66 @@ describe("MvgDepartureRepository", () => {
     expect(departure.platform).toBe("2");
     expect(departure.stopPosition).toBeNull();
   });
+
+  it("turns messages and incident infos into one list without duplicates", async () => {
+    const time = Date.now() + 300000;
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [
+        {
+          realtimeDepartureTime: time,
+          plannedDepartureTime: time,
+          label: "S5",
+          destination: "Pasing",
+          transportType: "SBAHN",
+          cancelled: true,
+          messages: ["Fährt nur bis Giesing", "  "],
+          infos: [
+            {
+              message: "Reparatur an einem Signal",
+              type: "INCIDENT",
+              network: "ddb",
+            },
+            {
+              message: "Fährt nur bis Giesing",
+              type: "EARLY_TERMINATION",
+              network: "unknown",
+            },
+          ],
+        },
+      ],
+    });
+
+    const [departure] = await repository.getDepartures("de:09162:1110");
+
+    expect(departure.messages).toEqual([
+      "Fährt nur bis Giesing",
+      "Reparatur an einem Signal",
+    ]);
+  });
+
+  it("records a platform the API says has changed", async () => {
+    const time = Date.now() + 300000;
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [
+        {
+          realtimeDepartureTime: time,
+          plannedDepartureTime: time,
+          platform: 1,
+          platformChanged: true,
+          realtime: true,
+          label: "S5",
+          destination: "Aying",
+          transportType: "SBAHN",
+          cancelled: false,
+          messages: [],
+        },
+      ],
+    });
+
+    const [departure] = await repository.getDepartures("de:09162:1110");
+
+    expect(departure.platformChanged).toBe(true);
+  });
 });

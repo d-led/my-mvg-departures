@@ -98,8 +98,9 @@ export class VrrDepartureRepository implements DepartureRepository {
       transportType: this.transportType(line),
       isCancelled: item.realtimeStatus === "DEPARTURE_CANCELLED",
       messages: asArray(line.hints)
-        .map((hint) => hint?.content)
-        .filter((content): content is string => Boolean(content)),
+        .map((hint) => (typeof hint === "string" ? hint : hint?.content))
+        .map((content) => content?.trim() ?? "")
+        .filter((content) => content !== ""),
       stopPointGlobalId: null,
     });
   }

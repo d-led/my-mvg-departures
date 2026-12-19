@@ -19,7 +19,7 @@ export interface VrrServingLine {
   name?: string;
   delay?: string;
   realtime?: string;
-  hints?: Array<{ content?: string }>;
+  hints?: Array<{ content?: string } | string>;
 }
 
 export interface VrrApiDeparture {

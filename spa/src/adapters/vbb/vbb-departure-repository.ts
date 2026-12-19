@@ -152,19 +152,28 @@ export class VbbDepartureRepository implements DepartureRepository {
   }
 
   private extractMessages(depData: VbbApiDeparture): string[] {
-    // Match Python version: _extract_messages
     const remarks = depData.remarks ?? [];
-    const messages: string[] = [];
+    const messages = new Set<string>();
 
     for (const remark of remarks) {
       if (typeof remark === "string") {
-        messages.push(remark);
-      } else if (remark && typeof remark === "object" && remark.text) {
-        messages.push(remark.text);
+        const text = cleanRemarkText(remark);
+        if (text !== "") {
+          messages.add(text);
+        }
+        continue;
+      }
+      // Static line features (bicycle conveyance, ...) are not disruptions.
+      if (!remark || remark.type === "hint") {
+        continue;
+      }
+      const text = cleanRemarkText(remark.text ?? remark.summary ?? "");
+      if (text !== "") {
+        messages.add(text);
       }
     }
 
-    return messages;
+    return [...messages];
   }
 
   private parseDeparture(depData: VbbApiDeparture): Departure | null {
@@ -184,6 +193,13 @@ export class VbbDepartureRepository implements DepartureRepository {
       depData.platform ?? depData.plannedPlatform,
       transportType,
     );
+    const actualPlatform = depData.platform ?? depData.plannedPlatform;
+    const plannedPlatform = depData.plannedPlatform ?? depData.platform;
+    const platformChanged = Boolean(
+      actualPlatform &&
+      plannedPlatform &&
+      String(actualPlatform) !== String(plannedPlatform),
+    );
     const isCancelled = depData.cancelled ?? false;
     // Match Python: is_realtime = delay_seconds is not None or dep_data.get("realtime", False)
     const isRealtime = delaySeconds !== null || (depData.realtime ?? false);
@@ -194,6 +210,7 @@ export class VbbDepartureRepository implements DepartureRepository {
       delaySeconds,
       platform,
       stopPosition,
+      platformChanged,
       isRealtime,
       line: lineName,
       destination,
@@ -223,4 +240,17 @@ export class VbbDepartureRepository implements DepartureRepository {
     }
     return departures;
   }
+}
+
+/** Remark text is for people: drop link markup and collapse the whitespace. */
+function cleanRemarkText(text: string): string {
+  return text
+    .replace(/<a\b[^>]*>[\s\S]*?<\/a>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }

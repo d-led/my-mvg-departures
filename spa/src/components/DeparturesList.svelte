@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { GroupedDepartures, DisplayConfiguration } from "../domain/models/index.js";
+  import type { Departure } from "../domain/models/departure.js";
   import type { PollProgress } from "../domain/models/poll-progress.js";
   import { SvelteSet } from "svelte/reactivity";
   import { getStationCoords, getCachedCoords } from "../utils/station-coords.js";
@@ -141,7 +142,22 @@
     const label = `Departures for ${group.directionName}`;
     return group.refreshFailed ? `${label}, not refreshed` : label;
   }
-
+  /** Everything the row shows, including what only the marker and tooltip say. */
+  function rowAriaLabel(departure: Departure): string {
+    const parts = [
+      `${departure.transportType} ${departure.line} to ${departure.destination}, ${formatTimeRelative(departure)}`,
+    ];
+    const platform = departure.platform || departure.stopPosition;
+    if (platform) {
+      parts.push(
+        `platform ${platform}${departure.platformChanged ? " changed" : ""}`,
+      );
+    }
+    if (departure.messages.length > 0) {
+      parts.push(...departure.messages);
+    }
+    return parts.join(", ");
+  }
   /** Station coords cache (stationId -> { lat, lng }) for GPS map links. Populated by $effect. */
   let stationCoords = $state<Record<string, { lat: number; lng: number }>>({});
 
@@ -272,7 +288,7 @@
           <li
             class="departure-row {departure.isCancelled ? 'cancelled' : ''} {showsStaleTimes(group) ? 'stale' : ''}"
             role="listitem"
-            aria-label="{departure.transportType} {departure.line} to {departure.destination}, {formatTimeRelative(departure)}"
+            aria-label={rowAriaLabel(departure)}
           >
             <div class="route-container" aria-hidden="true">
               <span class="route-number">
@@ -306,6 +322,26 @@
                 <span class="destination-text">{departure.destination}</span>
               </span>
             </div>
+            {#if departure.messages.length > 0}
+              <span
+                class="departure-marker"
+                title={departure.messages.join("\n")}
+                aria-hidden="true"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path
+                    fill-rule="evenodd"
+                    d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495ZM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5Zm0 9a1 1 0 100-2 1 1 0 000 2Z"
+                    clip-rule="evenodd"
+                  />
+                </svg>
+              </span>
+            {/if}
             <div 
               class="time-container" 
               aria-hidden="true"
@@ -315,6 +351,10 @@
               <span
                 class="platform"
                 class:stand={!departure.platform && Boolean(departure.stopPosition)}
+                class:changed={departure.platformChanged}
+                title={departure.platformChanged
+                  ? "Platform changed"
+                  : undefined}
               >{departure.platform || departure.stopPosition || ""}</span>
               <span class="time {hasDelay(departure) ? 'delay' : ''} {departure.isRealtime ? 'realtime' : ''}">
                 {#if display?.splitShowDelay}
@@ -557,6 +597,30 @@
   /* A bus or tram stand instead of a rail platform: same column, dark yellow. */
   .platform.stand {
     color: #a16207;
+  }
+
+  /* The platform moved: amber and bold, like a warning marker. */
+  .platform.changed {
+    color: #d97706;
+    font-weight: 600;
+  }
+
+  .departure-marker {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1em;
+    height: 1em;
+    font-size: var(--font-size-platform, 2.5rem);
+    color: #d97706;
+    margin-right: 0.35rem;
+  }
+
+  .departure-marker svg {
+    width: 100%;
+    height: 100%;
+    display: block;
   }
 
   .time {
