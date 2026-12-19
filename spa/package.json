@@ -18,29 +18,29 @@
     "lint:fix": "eslint . --fix"
   },
   "dependencies": {
-    "highlight.js": "^11.12.0",
+    "highlight.js": "^11.13.0",
     "md5": "^2.3.0",
     "toml-patch": "^0.2.3"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/md5": "^2.3.6",
-    "@types/node": "^26.6.5",
-    "@typescript-eslint/eslint-plugin": "^8.72.0",
-    "@typescript-eslint/parser": "^8.72.0",
-    "@vitest/coverage-v8": "^5.0.5",
-    "@vitest/ui": "^5.0.5",
+    "@types/node": "^26.6.12",
+    "@typescript-eslint/eslint-plugin": "^8.76.0",
+    "@typescript-eslint/parser": "^8.76.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vitest/ui": "^5.1.2",
     "esbuild": "^0.28.2",
-    "eslint": "^10.13.0",
-    "eslint-plugin-svelte": "^3.23.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-svelte": "^3.24.1",
     "jsdom": "^30.1.3",
-    "prettier": "^3.9.10",
-    "prettier-plugin-svelte": "^4.1.1",
-    "svelte": "^5.57.2",
-    "svelte-check": "^4.7.7",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte": "^5.62.0",
+    "svelte-check": "^4.8.1",
     "toml": "^5.0.1",
     "typescript": "^6.0.3",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "allowScripts": {
     "esbuild": true,
