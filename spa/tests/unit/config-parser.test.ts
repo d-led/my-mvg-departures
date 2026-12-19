@@ -234,4 +234,10 @@ random_header_colors = true
     expect(onTheRunRoute?.display?.randomHeaderColors).toBe(true);
     expect(onTheRunRoute?.isOnTheRun).toBe(true);
   });
+
+  it("picks the API by location when on_the_run names no adapters", () => {
+    const config = parser.parseToml("[[on_the_run]]\nradius_meters = 50\n");
+
+    expect(config.onTheRun?.useAdapters).toEqual(["auto"]);
+  });
 });

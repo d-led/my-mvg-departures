@@ -3,10 +3,11 @@ import type { Departure } from "../../domain/models/departure.js";
 import { createDeparture } from "../../domain/models/departure.js";
 import { fetchWithTimeout } from "../../utils/http.js";
 import { splitPlatform } from "../../utils/platform-split.js";
+import { VBB_API_BASE } from "../provider-endpoints.js";
 import type { VbbApiDeparture, VbbApiResponse } from "./vbb-api-types.js";
 
 export class VbbDepartureRepository implements DepartureRepository {
-  private readonly baseUrl = "https://v6.bvg.transport.rest";
+  private readonly baseUrl = VBB_API_BASE;
 
   async getDepartures(
     stationId: string,

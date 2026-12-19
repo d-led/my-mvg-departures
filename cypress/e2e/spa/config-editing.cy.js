@@ -78,4 +78,25 @@ describe("SPA config editing", () => {
     cy.closeConfigurator();
     cy.tomlEditor().should("contain.value", "[[on_the_run]]");
   });
+
+  it("lets the user choose which APIs find the nearby stops", () => {
+    cy.openConfigDialog(CONFIG_WITH_ON_THE_RUN);
+    cy.openConfigurator();
+
+    cy.editNextToMePage();
+    cy.nextToMeField("VBB (Berlin/Brandenburg)").check();
+    cy.applyNextToMeForm();
+    cy.closeConfigurator();
+    cy.tomlEditor().should(
+      "contain.value",
+      'use_adapters = ["vbb"]',
+    );
+
+    cy.openConfigurator();
+    cy.editNextToMePage();
+    cy.get('.on-the-run-field input[aria-label="VBB (Berlin/Brandenburg)"]').uncheck();
+    cy.applyNextToMeForm();
+    cy.closeConfigurator();
+    cy.tomlEditor().should("not.contain.value", "use_adapters");
+  });
 });

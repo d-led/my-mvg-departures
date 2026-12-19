@@ -200,6 +200,8 @@ export type WizardStop = {
   custom_title?: string;
   direction_mappings?: Record<string, string[]>;
   platform_filter_routes?: string[];
+  /** Writes `api_provider` when it is not the default, MVG. */
+  api_provider?: string;
 };
 
 export type WizardTarget = "main" | "route";
@@ -243,6 +245,14 @@ function mapWizardStop(stop: WizardStop): TomlStopData {
 
   if (stop.custom_title != null && stop.custom_title !== "") {
     mapped.ungrouped_title = String(stop.custom_title);
+  }
+
+  if (
+    stop.api_provider != null &&
+    stop.api_provider !== "" &&
+    stop.api_provider !== "mvg"
+  ) {
+    mapped.api_provider = stop.api_provider;
   }
 
   if (

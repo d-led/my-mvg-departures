@@ -46,6 +46,7 @@
   } from "../utils/on-the-run-section.js";
   import { fetchToml, rawConfigUrl } from "../utils/config-url.js";
   import { EXAMPLE_CONFIGS } from "../utils/example-configs.js";
+  import { API_PROVIDERS } from "../adapters/provider-registry.js";
 
   let {
     onSave,
@@ -984,6 +985,47 @@
     onTheRunDraft = draftOfOnTheRun(onTheRunSettings);
   }
 
+  /** The API names held by the Next to me form, which keeps them as text. */
+  function adapterNames(held: string | number | boolean | undefined): string[] {
+    return String(held ?? "")
+      .split(",")
+      .map((name) => name.trim().toLowerCase())
+      .filter((name) => name !== "");
+  }
+
+  function adapterIsOn(
+    held: string | number | boolean | undefined,
+    id: string,
+  ): boolean {
+    return adapterNames(held).includes(id);
+  }
+
+  /**
+   * Ticking an API leaves the automatic choice behind; ticking none of them
+   * stores no list, which the config reads as "pick by location".
+   */
+  function toggleAdapter(draft: OnTheRunDraft, id: string, checked: boolean) {
+    const held = adapterNames(draft.use_adapters);
+    const known = new Set<string>(
+      API_PROVIDERS.map((provider) => provider.id),
+    );
+    const unknown = held.filter(
+      (name) => name !== "auto" && !known.has(name),
+    );
+    const selected = new Set(held.filter((name) => known.has(name)));
+    if (checked) {
+      selected.add(id);
+    } else {
+      selected.delete(id);
+    }
+    draft.use_adapters = [
+      ...API_PROVIDERS.map((provider) => provider.id).filter((name) =>
+        selected.has(name),
+      ),
+      ...unknown,
+    ].join(", ");
+  }
+
   function applyOnTheRun() {
     if (onTheRunDraft === null) {
       return;
@@ -1616,7 +1658,7 @@
                   <div class="page-row-form">
                     <div class="on-the-run-fields">
                       {#each ON_THE_RUN_FIELDS as field (field.key)}
-                        <label class="on-the-run-field">
+                        <div class="on-the-run-field">
                           <span class="on-the-run-label">{field.label}</span>
                           {#if field.kind === "boolean"}
                             <input
@@ -1628,6 +1670,32 @@
                                   ? "true"
                                   : "false")}
                             />
+                          {:else if field.kind === "adapters"}
+                            <div
+                              class="adapter-options"
+                              role="group"
+                              aria-label={field.label}
+                            >
+                              {#each API_PROVIDERS as provider (provider.id)}
+                                <label class="adapter-option">
+                                  <input
+                                    type="checkbox"
+                                    checked={adapterIsOn(
+                                      draft[field.key],
+                                      provider.id,
+                                    )}
+                                    aria-label={provider.label}
+                                    onchange={(event) =>
+                                      toggleAdapter(
+                                        draft,
+                                        provider.id,
+                                        event.currentTarget.checked,
+                                      )}
+                                  />
+                                  <span>{provider.label}</span>
+                                </label>
+                              {/each}
+                            </div>
                           {:else}
                             <input
                               type={field.kind === "number" ? "number" : "text"}
@@ -1638,7 +1706,7 @@
                           {#if field.hint}
                             <small class="on-the-run-hint">{field.hint}</small>
                           {/if}
-                        </label>
+                        </div>
                       {/each}
                     </div>
                     <div class="page-row-actions">
@@ -2780,6 +2848,25 @@
   .on-the-run-field input[type="checkbox"] {
     width: 1.1rem;
     height: 1.1rem;
+  }
+
+  .adapter-options {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .adapter-option {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 400;
+    min-width: 0;
+  }
+
+  .adapter-option span {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   :global([data-theme="dark"]) .on-the-run-field input[type="number"],

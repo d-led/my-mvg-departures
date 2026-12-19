@@ -2,10 +2,15 @@ import type {
   NearbyStation,
   NearbyStationRepository,
 } from "../../domain/ports/nearby-station-repository.js";
+import type {
+  StationLocation,
+  StationSearchRepository,
+} from "../../domain/ports/station-search-repository.js";
 import { fetchWithTimeout } from "../../utils/http.js";
+import { VBB_API_BASE } from "../provider-endpoints.js";
 import type { VbbApiLocation } from "./vbb-api-types.js";
 
-const V6_BASE = "https://v6.bvg.transport.rest";
+const V6_BASE = VBB_API_BASE;
 
 /**
  * The API filters by distance itself, so it is asked for a neighbourhood wide
@@ -15,7 +20,45 @@ const SEARCH_RADIUS_METERS = 1_000;
 const MAX_RESULTS = 20;
 
 /** BVG's stop lookup is `A=1@O=…@L=<IBNR>@`; departures are addressed by the IBNR. */
-export class VbbStationRepository implements NearbyStationRepository {
+export class VbbStationRepository
+  implements NearbyStationRepository, StationSearchRepository
+{
+  async searchStations(query: string): Promise<StationLocation[]> {
+    const trimmed = query.trim();
+    if (trimmed === "") {
+      return [];
+    }
+    const url = new URL(`${V6_BASE}/locations`);
+    url.searchParams.set("query", trimmed);
+    url.searchParams.set("results", "10");
+    url.searchParams.set("stops", "true");
+    url.searchParams.set("addresses", "false");
+    url.searchParams.set("poi", "false");
+
+    const response = await fetchWithTimeout(url.toString(), {
+      headers: {
+        accept: "application/json",
+        "user-agent": "Mozilla/5.0",
+      },
+    });
+    if (!response.ok) {
+      throw new Error(
+        `VBB API error: ${response.status} ${response.statusText}`,
+      );
+    }
+    const data = await response.json();
+    if (!Array.isArray(data)) {
+      return [];
+    }
+    return data.filter(isStopWithPosition).map((location) => ({
+      id: location.id,
+      name: location.name,
+      place: "",
+      latitude: location.location.latitude,
+      longitude: location.location.longitude,
+    }));
+  }
+
   async getNearbyStations(
     latitude: number,
     longitude: number,

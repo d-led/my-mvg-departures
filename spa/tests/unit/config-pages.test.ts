@@ -933,4 +933,28 @@ describe("addConfigStop", () => {
 
     expect(edited).toBe(TWO_PAGES);
   });
+
+  it("writes the api_provider the stop was found with", () => {
+    const edited = addConfigStop(TWO_PAGES, 0, {
+      stationId: "de:05124:11376",
+      stationName: "Wuppertal Hbf",
+      apiProvider: "vrr",
+    });
+    const added = readConfigPages(edited)[0].stops.find(
+      (stop) => stop.stationId === "de:05124:11376",
+    );
+
+    expect(edited).toContain('api_provider = "vrr"');
+    expect(added?.apiProvider).toBe("vrr");
+  });
+
+  it("leaves the default MVG provider out of the file", () => {
+    const edited = addConfigStop(TWO_PAGES, 0, {
+      stationId: "de:09162:1130",
+      stationName: "Tegernseer Platz",
+      apiProvider: "mvg",
+    });
+
+    expect(edited).not.toContain("api_provider");
+  });
 });

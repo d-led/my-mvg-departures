@@ -2,19 +2,18 @@ import type {
   NearbyStation,
   NearbyStationRepository,
 } from "../../domain/ports/nearby-station-repository.js";
+import type {
+  StationLocation,
+  StationSearchRepository,
+} from "../../domain/ports/station-search-repository.js";
 import { fetchWithTimeout } from "../../utils/http.js";
+import { MVG_API_BASE } from "../provider-endpoints.js";
 
-export interface StationLocation {
-  id: string;
-  name: string;
-  place: string;
-  latitude: number;
-  longitude: number;
-}
+const V3_BASE = MVG_API_BASE;
 
-const V3_BASE = "https://www.mvg.de/api/bgw-pt/v3";
-
-export class MvgStationRepository implements NearbyStationRepository {
+export class MvgStationRepository
+  implements NearbyStationRepository, StationSearchRepository
+{
   private readonly baseUrl = `${V3_BASE}/stations/nearby`;
   private readonly stationsUrl = `${V3_BASE}/stations`;
   private readonly locationsUrl = `${V3_BASE}/locations`;

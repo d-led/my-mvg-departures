@@ -2,6 +2,7 @@ import type { DepartureRepository } from "../domain/ports/departure-repository.j
 import type { StopConfiguration } from "../domain/models/stop-configuration.js";
 import { MvgDepartureRepository } from "./mvg/mvg-departure-repository.js";
 import { VbbDepartureRepository } from "./vbb/vbb-departure-repository.js";
+import { VrrDepartureRepository } from "./vrr/vrr-departure-repository.js";
 import { UnsupportedDepartureRepository } from "./unsupported-departure-repository.js";
 // TODO: Add DB repository when implemented
 // import { DbDepartureRepository } from "./db/db-departure-repository.js";
@@ -56,8 +57,13 @@ export class CompositeDepartureRepository implements DepartureRepository {
       return new UnsupportedDepartureRepository("DB");
     }
 
-    if (provider === "vbb") {
+    // BVG's own stop ids are IBNRs, which the VBB departure endpoint reads.
+    if (provider === "vbb" || provider === "bvg") {
       return new VbbDepartureRepository();
+    }
+
+    if (provider === "vrr") {
+      return new VrrDepartureRepository();
     }
 
     // Default to MVG (also handles "mvg" explicitly)

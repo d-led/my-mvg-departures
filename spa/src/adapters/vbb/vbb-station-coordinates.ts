@@ -1,6 +1,7 @@
 import { fetchWithTimeout } from "../../utils/http.js";
+import { VBB_API_BASE } from "../provider-endpoints.js";
 
-const V6_BASE = "https://v6.bvg.transport.rest";
+const V6_BASE = VBB_API_BASE;
 
 export interface StationPosition {
   latitude: number;

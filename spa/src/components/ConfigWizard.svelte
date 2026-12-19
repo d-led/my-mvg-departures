@@ -2,7 +2,11 @@
   import { onMount } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { WizardResult } from "../utils/config-modifier.js";
-  import { MvgDepartureRepository } from "../adapters/mvg/mvg-departure-repository.js";
+  import {
+    API_PROVIDERS,
+    departureRepositoryFor,
+    stationSearchFor,
+  } from "../adapters/provider-registry.js";
 
   const {
     onComplete,
@@ -22,6 +26,7 @@
   let newRoutePath = $state("");
   let selectFullStop = $state<boolean>(false);
   let searchQuery = $state("");
+  let searchProvider = $state<string>("mvg");
   let isSearching = $state(false);
   let searchResults = $state<any[]>([]);
   // eslint-disable-next-line svelte/no-unnecessary-state-wrap -- SvelteSet needs $state wrapper for reassignments
@@ -111,43 +116,18 @@
     searchError = null;
 
     try {
-      // Call MVG's public API endpoint directly
-      // Base: https://www.mvg.de/api/bgw-pt/v3
-      // Endpoint: /locations?query=...&locationTypes=STATION
-      
-      const params = new globalThis.URLSearchParams({
-        query: searchQuery.trim(),
-        locationTypes: "STATION",
-      });
-
-      const response = await fetch(
-        `https://www.mvg.de/api/bgw-pt/v3/locations?${params.toString()}`
+      const stations = await stationSearchFor(searchProvider).searchStations(
+        searchQuery.trim(),
       );
-      const data = await response.json();
 
-      if (Array.isArray(data) && data.length > 0) {
-        searchResults = data.map((result: any) => {
-          // Check if this result has sub-stops (physical stops)
-          const subStops: any[] = [];
-          if (result.children && Array.isArray(result.children)) {
-            subStops.push(
-              ...result.children.map((child: any) => ({
-                id: child.globalId,
-                name: child.name,
-                place: child.place || result.place || "Munich",
-                type: child.type,
-                parentId: result.globalId,
-              }))
-            );
-          }
-          return {
-            id: result.globalId,
-            name: result.name,
-            place: result.place || "Munich",
-            type: result.type,
-            subStops,
-          };
-        });
+      if (stations.length > 0) {
+        searchResults = stations.map((station) => ({
+          id: station.id,
+          name: station.name,
+          place: station.place,
+          type: "",
+          subStops: [],
+        }));
 
         currentStep = "select";
       } else {
@@ -312,7 +292,7 @@
 
   async function fetchSubStopsFromDepartures(stopId: string, stopName: string) {
     try {
-      const repo = new MvgDepartureRepository();
+      const repo = departureRepositoryFor(searchProvider);
       const departures = await repo.getDepartures(stopId, { limit: 100 });
       
       // Extract unique physical stops from departures
@@ -534,6 +514,7 @@
   function resetWizard() {
     currentStep = "target";
     searchQuery = "";
+    searchProvider = "mvg";
     searchResults = [];
     selectedStops = new SvelteSet();
     selectedSubStops = new SvelteMap();
@@ -569,6 +550,7 @@
           max_departures_per_stop: 4,
           max_departures_per_route: 2,
           max_hours_in_advance: 3,
+          api_provider: searchProvider === "mvg" ? undefined : searchProvider,
         };
         
         // Check if user created direction mappings for the main stop
@@ -621,6 +603,7 @@
           max_departures_per_route: 2,
           max_hours_in_advance: 3,
           custom_title: String(ungroupedTitle),
+          api_provider: searchProvider === "mvg" ? undefined : searchProvider,
         };
         
         // If full stop is selected, use direction_mappings; otherwise use platform_filter_routes
@@ -857,6 +840,19 @@
         <div class="step-content">
           <h3>Step 1: Search for Stops</h3>
           <p>Search for a transit stop by name:</p>
+
+          <div class="form-field">
+            <label for="wizard-api-provider">API</label>
+            <select
+              id="wizard-api-provider"
+              bind:value={searchProvider}
+              class="form-input"
+            >
+              {#each API_PROVIDERS as provider (provider.id)}
+                <option value={provider.id}>{provider.label}</option>
+              {/each}
+            </select>
+          </div>
 
           <div class="search-container">
             <!-- svelte-ignore a11y_autofocus -->

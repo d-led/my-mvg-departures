@@ -126,3 +126,58 @@ describe("VbbStationRepository nearby stops", () => {
     ).rejects.toThrow("VBB API error: 503 Service Unavailable");
   });
 });
+
+describe("VbbStationRepository stop search", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("finds stops by name and leaves locations out", async () => {
+    const fetchMock = stubFetch([
+      {
+        type: "stop",
+        id: "900100003",
+        name: "S+U Alexanderplatz Bhf (Berlin)",
+        location: { latitude: 52.521_508, longitude: 13.411_267 },
+      },
+      {
+        type: "location",
+        id: "980083872",
+        name: "Märkisches Museum, Am Köllnischen Park 5, 10179 Berlin",
+        location: { latitude: 52.512, longitude: 13.408 },
+      },
+    ]);
+
+    const stations = await new VbbStationRepository().searchStations(
+      "Alexanderplatz",
+    );
+
+    const requested = new URL(fetchMock.mock.calls[0]![0]);
+    expect(`${requested.origin}${requested.pathname}`).toBe(
+      "https://v6.bvg.transport.rest/locations",
+    );
+    expect(Object.fromEntries(requested.searchParams)).toEqual({
+      query: "Alexanderplatz",
+      results: "10",
+      stops: "true",
+      addresses: "false",
+      poi: "false",
+    });
+    expect(stations).toEqual([
+      {
+        id: "900100003",
+        name: "S+U Alexanderplatz Bhf (Berlin)",
+        place: "",
+        latitude: 52.521_508,
+        longitude: 13.411_267,
+      },
+    ]);
+  });
+
+  it("does not ask the API for an empty query", async () => {
+    const fetchMock = stubFetch([]);
+
+    expect(await new VbbStationRepository().searchStations("  ")).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

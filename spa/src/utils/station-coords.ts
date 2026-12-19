@@ -53,9 +53,11 @@ async function lookUpCoords(
 ): Promise<{ lat: number; lng: number } | null> {
   try {
     const coords =
-      provider === "vbb"
-        ? await vbbCoords(stationId)
-        : await mvgCoords(stationId, stopName);
+      provider === "vrr"
+        ? await vrrCoords(stationId, stopName)
+        : provider === "vbb" || provider === "bvg"
+          ? await vbbCoords(stationId)
+          : await mvgCoords(stationId, stopName);
     if (coords) {
       cache.set(key, coords);
     }
@@ -89,6 +91,19 @@ async function vbbCoords(
     await import("../adapters/vbb/vbb-station-coordinates.js");
   const position = await fetchVbbStationPosition(stationId);
   return position ? { lat: position.latitude, lng: position.longitude } : null;
+}
+
+async function vrrCoords(
+  stationId: string,
+  stopName: string,
+): Promise<{ lat: number; lng: number } | null> {
+  const { VrrStationRepository } =
+    await import("../adapters/vrr/vrr-station-repository.js");
+  const station = await new VrrStationRepository().getStationByQuery(
+    stopName,
+    stationId,
+  );
+  return station ? { lat: station.latitude, lng: station.longitude } : null;
 }
 
 /**

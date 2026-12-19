@@ -88,4 +88,62 @@ describe("station coordinates", () => {
     expect(coords).toEqual({ lat: 52.512_007, lng: 13.408_768 });
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("asks the VBB stop endpoint for a BVG stop's position", async () => {
+    const fetchMock = vi.fn<(url: string) => Promise<Response>>(
+      async () =>
+        ({
+          ok: true,
+          json: async () => ({
+            location: { latitude: 52.521_508, longitude: 13.411_267 },
+          }),
+        }) as Response,
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const { getStationCoords } = await loadStationCoords();
+
+    const coords = await getStationCoords(
+      "900100003",
+      "S+U Alexanderplatz Bhf (Berlin)",
+      "bvg",
+    );
+
+    expect(fetchMock.mock.calls[0]![0]).toBe(
+      "https://v6.bvg.transport.rest/stops/900100003",
+    );
+    expect(coords).toEqual({ lat: 52.521_508, lng: 13.411_267 });
+  });
+
+  it("looks a VRR stop's position up through the stop finder", async () => {
+    const fetchMock = vi.fn<(url: string) => Promise<Response>>(
+      async () =>
+        ({
+          ok: true,
+          json: async () => ({
+            stopFinder: {
+              points: {
+                name: "Wuppertal Hbf",
+                ref: {
+                  gid: "de:05124:11376",
+                  coords: "7.149323,51.255080",
+                },
+              },
+            },
+          }),
+        }) as Response,
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const { getStationCoords } = await loadStationCoords();
+
+    const coords = await getStationCoords(
+      "de:05124:11376",
+      "Wuppertal Hbf",
+      "vrr",
+    );
+
+    expect(String(fetchMock.mock.calls[0]![0])).toContain(
+      "/vrr/XML_STOPFINDER_REQUEST",
+    );
+    expect(coords).toEqual({ lat: 51.25508, lng: 7.149323 });
+  });
 });

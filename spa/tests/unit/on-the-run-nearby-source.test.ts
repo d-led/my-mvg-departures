@@ -3,8 +3,10 @@ import {
   nearbySourceFor,
   nearbySourceResolver,
 } from "../../src/adapters/on-the-run-nearby-source.js";
+import { BvgStationRepository } from "../../src/adapters/bvg/bvg-station-repository.js";
 import { MvgStationRepository } from "../../src/adapters/mvg/mvg-station-repository.js";
 import { VbbStationRepository } from "../../src/adapters/vbb/vbb-station-repository.js";
+import { VrrStationRepository } from "../../src/adapters/vrr/vrr-station-repository.js";
 
 describe("nearbySourceFor", () => {
   it("stays in Munich when the config names no adapter", () => {
@@ -26,13 +28,27 @@ describe("nearbySourceFor", () => {
     expect(nearbySourceFor(["mvg", "vbb"]).adapter).toBe("mvg");
   });
 
+  it("finds stops through the BVG search when the config asks for BVG", () => {
+    const source = nearbySourceFor(["bvg"]);
+
+    expect(source.adapter).toBe("bvg");
+    expect(source.repository).toBeInstanceOf(BvgStationRepository);
+  });
+
+  it("finds stops in Wuppertal when the config asks for VRR", () => {
+    const source = nearbySourceFor(["vrr"]);
+
+    expect(source.adapter).toBe("vrr");
+    expect(source.repository).toBeInstanceOf(VrrStationRepository);
+  });
+
   it("says which adapters could have answered when none can", async () => {
     const source = nearbySourceFor(["db"]);
 
     await expect(
       source.repository.getNearbyStations(52.5, 13.4),
     ).rejects.toThrow(
-      "on_the_run cannot find nearby stops with db; use one of mvg, vbb",
+      "on_the_run cannot find nearby stops with db; use one of mvg, vbb, bvg, vrr",
     );
   });
 

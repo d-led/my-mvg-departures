@@ -663,4 +663,54 @@ station_name = "Giesing"
       expect(result).toContain("Marienplatz");
     });
   });
+
+  describe("applyWizardConfig - api provider", () => {
+    const existingConfig = `
+[[stops]]
+station_id = "de:09162:1110"
+station_name = "Giesing"
+`;
+
+    it("writes the provider the wizard searched with", () => {
+      const wizardResult: WizardResult = {
+        target: "main",
+        stops: [
+          {
+            station_id: "de:05124:11376",
+            station_name: "Wuppertal Hbf",
+            max_departures_per_stop: 4,
+            max_departures_per_route: 2,
+            max_hours_in_advance: 3,
+            show_ungrouped: true,
+            api_provider: "vrr",
+          },
+        ],
+      };
+
+      const result = applyWizardConfig(existingConfig, wizardResult);
+
+      expect(result).toContain('api_provider = "vrr"');
+    });
+
+    it("leaves the file without api_provider for the default MVG provider", () => {
+      const wizardResult: WizardResult = {
+        target: "main",
+        stops: [
+          {
+            station_id: "de:09162:2000",
+            station_name: "Marienplatz",
+            max_departures_per_stop: 4,
+            max_departures_per_route: 2,
+            max_hours_in_advance: 3,
+            show_ungrouped: true,
+            api_provider: "mvg",
+          },
+        ],
+      };
+
+      const result = applyWizardConfig(existingConfig, wizardResult);
+
+      expect(result).not.toContain("api_provider");
+    });
+  });
 });

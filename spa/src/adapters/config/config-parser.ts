@@ -217,7 +217,8 @@ export class ConfigParser {
         entry.update_location_interval_seconds ??
         20,
       updateLocationOnEveryPoll: entry.update_location_on_every_poll ?? true,
-      useAdapters: entry.use_adapters ?? ["mvg"],
+      // No list means the position chooses the regional API.
+      useAdapters: entry.use_adapters ?? ["auto"],
       usePreciseLocation: entry.use_precise_location ?? true,
       smartSubStops: entry.smart_sub_stops ?? true,
       randomHeaderColors: entry.random_header_colors,

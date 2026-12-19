@@ -1,7 +1,9 @@
 import type { NearbyStationRepository } from "../domain/ports/nearby-station-repository.js";
+import { BvgStationRepository } from "./bvg/bvg-station-repository.js";
 import { MvgStationRepository } from "./mvg/mvg-station-repository.js";
 import { UnsupportedNearbyStationRepository } from "./unsupported-nearby-station-repository.js";
 import { VbbStationRepository } from "./vbb/vbb-station-repository.js";
+import { VrrStationRepository } from "./vrr/vrr-station-repository.js";
 import { adapterForCoordinates } from "./region-provider.js";
 
 /**
@@ -28,6 +30,8 @@ interface Coordinates {
 const NEARBY_FINDERS: Record<string, () => NearbyStationRepository> = {
   mvg: () => new MvgStationRepository(),
   vbb: () => new VbbStationRepository(),
+  bvg: () => new BvgStationRepository(),
+  vrr: () => new VrrStationRepository(),
 };
 
 /** "auto" asks the position to choose; an empty list means the same. */

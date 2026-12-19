@@ -317,6 +317,8 @@ describe("configuration dialogs on a phone", () => {
           name: "Marienplatz",
           place: "München",
           type: "STATION",
+          latitude: 48.137_2,
+          longitude: 11.575_5,
         },
       ],
     });

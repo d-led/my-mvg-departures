@@ -2,10 +2,11 @@ import type { DepartureRepository } from "../../domain/ports/departure-repositor
 import type { Departure } from "../../domain/models/departure.js";
 import { createDeparture } from "../../domain/models/departure.js";
 import { fetchWithTimeout } from "../../utils/http.js";
+import { MVG_API_BASE } from "../provider-endpoints.js";
 import type { MvgApiDeparture } from "./mvg-api-types.js";
 
 export class MvgDepartureRepository implements DepartureRepository {
-  private readonly baseUrl = "https://www.mvg.de/api/bgw-pt/v3/departures";
+  private readonly baseUrl = `${MVG_API_BASE}/departures`;
 
   async getDepartures(
     stationId: string,

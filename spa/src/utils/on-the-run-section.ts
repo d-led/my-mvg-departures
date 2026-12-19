@@ -88,7 +88,7 @@ export const ON_THE_RUN_FIELDS: readonly OnTheRunField[] = [
     key: "use_adapters",
     label: "APIs",
     kind: "adapters",
-    hint: "mvg, vbb, auto - empty picks by location",
+    hint: "Which API finds the stops around you; none ticked picks by location (Berlin/Brandenburg VBB, Bavaria MVG)",
   },
 ];
 

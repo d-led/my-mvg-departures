@@ -25,6 +25,8 @@ export interface ConfigDirectionMapping {
 export interface ConfigPageStop {
   stationId: string;
   name: string;
+  /** The stop's API provider; absent means the default, MVG. */
+  apiProvider?: string;
   /** The heading the matches that belong to no direction are shown under. */
   label: string;
   /** Whether departures that match no direction are shown at all. */
@@ -83,6 +85,8 @@ export interface ConfigPageEdit {
 export interface NewConfigStop {
   stationId: string;
   stationName: string;
+  /** Writes `api_provider`; absent or `mvg` leaves the default alone. */
+  apiProvider?: string;
 }
 
 interface RouteBlock {
@@ -207,6 +211,7 @@ function readStop(lines: string[], section: StopSection): ConfigPageStop {
   return {
     stationId: stringValue(lines, stop, "station_id") ?? "",
     name: stringValue(lines, stop, "station_name") ?? "unnamed stop",
+    apiProvider: stringValue(lines, stop, "api_provider") ?? undefined,
     label: stringValue(lines, stop, "ungrouped_title") ?? "",
     showUngrouped: literalValue(lines, stop, "show_ungrouped") === "true",
     directions: mappings ? readDirections(lines, mappings) : [],
@@ -757,6 +762,9 @@ export function addConfigStop(
           "[[routes.stops]]",
           `station_id = ${tomlString(stop.stationId)}`,
           `station_name = ${tomlString(stop.stationName)}`,
+          ...(stop.apiProvider && stop.apiProvider !== "mvg"
+            ? [`api_provider = ${tomlString(stop.apiProvider)}`]
+            : []),
         ],
       ],
     ]),

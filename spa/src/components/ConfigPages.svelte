@@ -15,7 +15,10 @@
     type NewConfigPage,
     type NewConfigStop,
   } from "../utils/config-pages.js";
-  import { MvgStationRepository } from "../adapters/mvg/mvg-station-repository.js";
+  import {
+    API_PROVIDERS,
+    stationSearchFor,
+  } from "../adapters/provider-registry.js";
   import { CompositeDepartureRepository } from "../adapters/composite-departure-repository.js";
   import {
     createStopConfiguration,
@@ -150,6 +153,7 @@
   let newPageDraft = $state<{ path: string; title: string } | null>(null);
 
   let stopQuery = $state("");
+  let stopProvider = $state<string>("mvg");
   let stopMatches = $state<NewConfigStop[]>([]);
   let isSearchingStops = $state(false);
   let stopSearchProblem = $state("");
@@ -158,8 +162,6 @@
   const linesByStop = new SvelteMap<string, ObservedLine[]>();
   const linesLoading = new SvelteMap<string, boolean>();
   const linesProblem = new SvelteMap<string, string>();
-
-  const searchableStations = new MvgStationRepository();
 
   /** What an unset key means: the domain's own defaults, shown in the fields. */
   const stopDefaults: StopConfiguration = createStopConfiguration({
@@ -495,7 +497,11 @@
     linesProblem.delete(id);
     try {
       const departures = await new CompositeDepartureRepository([
-        createStopConfiguration({ stationId: id, stationName: stop.name }),
+        createStopConfiguration({
+          stationId: id,
+          stationName: stop.name,
+          apiProvider: stop.apiProvider ?? "mvg",
+        }),
       ]).getDepartures(id, { limit: 100 });
       linesByStop.set(id, observedLines(departures));
     } catch (error) {
@@ -533,6 +539,7 @@
 
   function openStopSearch() {
     stopQuery = "";
+    stopProvider = "mvg";
     stopMatches = [];
     stopSearchProblem = "";
     toggleForm("add-stop");
@@ -545,10 +552,13 @@
     isSearchingStops = true;
     stopSearchProblem = "";
     try {
-      const stations = await searchableStations.searchStations(stopQuery);
+      const stations = await stationSearchFor(stopProvider).searchStations(
+        stopQuery,
+      );
       stopMatches = stations.map((station) => ({
         stationId: station.id,
         stationName: station.name,
+        apiProvider: stopProvider === "mvg" ? undefined : stopProvider,
       }));
       stopSearchProblem =
         stopMatches.length === 0
@@ -1182,6 +1192,17 @@
 
               {#if openForm === "add-stop"}
                 <div class="form">
+                  <label class="field">
+                    <span>API</span>
+                    <select
+                      bind:value={stopProvider}
+                      aria-label="Stop API provider"
+                    >
+                      {#each API_PROVIDERS as provider (provider.id)}
+                        <option value={provider.id}>{provider.label}</option>
+                      {/each}
+                    </select>
+                  </label>
                   <label class="field">
                     <span>Find a stop</span>
                     <input
