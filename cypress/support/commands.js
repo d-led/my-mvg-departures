@@ -538,3 +538,69 @@ Cypress.Commands.add("expectTapTarget", (selector, minSize = 32) => {
       expect(box.height, `${selector} height`).to.be.at.least(minSize);
     });
 });
+
+Cypress.Commands.add("expectFullScreen", (selector) => {
+  cy.get(selector).then(($element) => {
+    const box = $element[0].getBoundingClientRect();
+    expect(box.left, `${selector} left`).to.be.closeTo(0, 1);
+    expect(box.top, `${selector} top`).to.be.closeTo(0, 1);
+    expect(box.width, `${selector} width`).to.be.closeTo(cy.state("viewportWidth"), 1);
+    expect(box.height, `${selector} height`).to.be.closeTo(cy.state("viewportHeight"), 1);
+  });
+});
+
+// *****************************************************************************
+// The agent instructions dialog: the robot button, its copy buttons, URL and close.
+// *****************************************************************************
+
+/** Opens the agent instructions from the robot button in the status bar. */
+Cypress.Commands.add("openAgentInstructions", () => {
+  cy.get('[aria-label="Open agent instructions"]').click();
+  cy.get(".agent-instructions-panel").should("be.visible");
+});
+
+Cypress.Commands.add("agentInstructions", () => cy.get(".agent-instructions-panel"));
+
+Cypress.Commands.add("agentInstructionsMarkdown", () => cy.get(".agent-instructions-markdown"));
+
+Cypress.Commands.add("agentInstructionsUrl", () => cy.get('.agent-instructions-url input[aria-label="Markdown URL"]'));
+
+Cypress.Commands.add("copyAgentInstructions", () => {
+  cy.get('[aria-label="Copy agent instructions"]').click();
+});
+
+Cypress.Commands.add("copyAgentInstructionsUrl", () => {
+  cy.get('[aria-label="Copy markdown URL"]').click();
+});
+
+Cypress.Commands.add("agentInstructionsCopyButton", () => cy.get('[aria-label="Copy agent instructions"]'));
+
+Cypress.Commands.add("agentInstructionsCopyUrlButton", () => cy.get('[aria-label="Copy markdown URL"]'));
+
+Cypress.Commands.add("closeAgentInstructions", () => {
+  cy.get('[aria-label="Close agent instructions"]').click();
+  cy.get(".agent-instructions-panel").should("not.exist");
+});
+
+Cypress.Commands.add("dismissAgentInstructionsWithEscape", () => {
+  cy.get("body").type("{esc}");
+  cy.get(".agent-instructions-panel").should("not.exist");
+});
+
+/** Records what the dialog writes to the clipboard instead of touching the OS. */
+Cypress.Commands.add("recordClipboard", () => {
+  cy.window().then((win) => {
+    win.__copiedText = "";
+    Object.defineProperty(win.navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText(text) {
+          win.__copiedText = text;
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+});
+
+Cypress.Commands.add("copiedText", () => cy.window().its("__copiedText"));

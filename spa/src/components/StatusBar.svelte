@@ -9,6 +9,7 @@
     apiStatus,
     stopFailures = [],
     onConfigClick,
+    onAgentInstructionsClick,
     routes = [],
     currentRoutePath = null,
     onRouteChange = () => {},
@@ -21,6 +22,7 @@
     apiStatus: ApiStatus;
     stopFailures?: StopFetchFailure[];
     onConfigClick: () => void;
+    onAgentInstructionsClick: () => void;
     routes?: RouteConfiguration[];
     currentRoutePath?: string | null;
     onRouteChange?: (path: string) => void;
@@ -215,6 +217,40 @@
     </svg>
   </button>
 
+  <!-- Heroicons-style 24/outline "robot" (MIT) -->
+  <button
+    class="status-floating-box-item agent-instructions-button"
+    onclick={onAgentInstructionsClick}
+    aria-label="Open agent instructions"
+    title="Agent instructions"
+    type="button"
+  >
+    <svg
+      class="agent-instructions-icon"
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      aria-hidden="true"
+    >
+      <path stroke-linecap="round" stroke-linejoin="round" d="M12 5.25V3.25" />
+      <circle cx="12" cy="2.5" r="0.75" fill="currentColor" stroke="none" />
+      <path
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        d="M6.75 5.25h10.5A2.25 2.25 0 0 1 19.5 7.5v9a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 16.5v-9A2.25 2.25 0 0 1 6.75 5.25Z"
+      />
+      <path
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        d="M2.25 10.5v3M21.75 10.5v3M9 14.75h6"
+      />
+      <circle cx="9.5" cy="11" r="0.75" fill="currentColor" stroke="none" />
+      <circle cx="14.5" cy="11" r="0.75" fill="currentColor" stroke="none" />
+    </svg>
+  </button>
+
   <a
     href="https://github.com/d-led/my-mvg-departures"
     target="_blank"
@@ -311,7 +347,8 @@
     flex-shrink: 0;
   }
 
-  .config-button {
+  .config-button,
+  .agent-instructions-button {
     background: none;
     border: none;
     cursor: pointer;
@@ -363,15 +400,18 @@
     display: block;
   }
 
-  :global([data-theme="dark"]) .config-button {
+  :global([data-theme="dark"]) .config-button,
+  :global([data-theme="dark"]) .agent-instructions-button {
     color: rgba(255, 255, 255, 0.8);
   }
 
-  .config-button:hover {
+  .config-button:hover,
+  .agent-instructions-button:hover {
     opacity: 0.8;
   }
 
-  .config-icon {
+  .config-icon,
+  .agent-instructions-icon {
     width: 18px;
     height: 18px;
     display: block;

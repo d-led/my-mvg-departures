@@ -47,6 +47,16 @@ nothing at all.
 **Where stops come from:** the wizard searches stops by name, lets you pick the
 direction headings you want, and writes them into the chosen page.
 
+### Agent instructions
+
+The robot icon in the status bar opens a full-screen view of
+[`agent-instructions.md`](https://d-led.github.io/my-mvg-departures/agent-instructions.md) —
+the configuration format, every SPA option, the supported transit APIs and the
+sample configs, written for an AI assistant. The dialog copies the markdown and
+its served URL to the clipboard; the close button and **Escape** dismiss it. The
+same file is served statically beside the app, so an agent can fetch the URL
+directly.
+
 Configuration is stored in browser localStorage and persists across sessions.
 
 ### The SPA's TOML shape

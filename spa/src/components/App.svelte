@@ -33,6 +33,7 @@
   } from "../utils/destination-scrolling.js";
   import { initTimeFormatToggle, cleanupTimeFormatToggle } from "../utils/time-format-toggle.js";
   import { retryPolicyFromDisplay } from "../utils/retry.js";
+  import AgentInstructionsModal from "./AgentInstructionsModal.svelte";
   import ConfigModal from "./ConfigModal.svelte";
   import DeparturesList from "./DeparturesList.svelte";
   import StatusBar from "./StatusBar.svelte";
@@ -42,6 +43,7 @@
   let currentRoute = $state<RouteConfiguration | null>(null);
   let groupedDepartures = $state<GroupedDepartures[]>([]);
   let showConfigModal = $state(false);
+  let showAgentInstructions = $state(false);
   let apiStatus = $state<ApiStatus>("unknown");
   let stopFailures = $state<StopFetchFailure[]>([]);
   let lastUpdateTime = $state<Date | null>(null);
@@ -723,6 +725,14 @@
     showConfigModal = true;
   }
 
+  function openAgentInstructions() {
+    showAgentInstructions = true;
+  }
+
+  function closeAgentInstructions() {
+    showAgentInstructions = false;
+  }
+
   function handleRouteChange(path: string) {
     if (!config) {
       return;
@@ -781,6 +791,7 @@
     {apiStatus}
     stopFailures={stopFailures}
     onConfigClick={openConfig}
+    onAgentInstructionsClick={openAgentInstructions}
     routes={config?.routes ?? []}
     currentRoutePath={currentRoute?.path ?? null}
     onRouteChange={handleRouteChange}
@@ -796,6 +807,10 @@
       onSave={handleConfigSave}
       onCancel={handleConfigCancel}
     />
+  {/if}
+
+  {#if showAgentInstructions}
+    <AgentInstructionsModal onClose={closeAgentInstructions} />
   {/if}
 </div>
 

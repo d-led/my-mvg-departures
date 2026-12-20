@@ -115,6 +115,13 @@ function copyStaticFiles() {
     const faviconDest = join(DIST_DIR, "favicon.svg");
     copyFileSync(faviconSrc, faviconDest);
   }
+
+  // The agent instructions are served beside the app, so an agent can fetch
+  // them by URL as well as copy them from the dialog.
+  const instructionsSrc = join(STATIC_DIR, "agent-instructions.md");
+  if (existsSync(instructionsSrc)) {
+    copyFileSync(instructionsSrc, join(DIST_DIR, "agent-instructions.md"));
+  }
 }
 
 function copyExampleConfig() {
@@ -563,6 +570,10 @@ if (isWatch) {
   watch("configs", { recursive: true }, () => {
     copyExampleConfig();
     console.log("✓ Sample configs updated");
+  });
+  watch("static/agent-instructions.md", () => {
+    copyStaticFiles();
+    console.log("✓ Agent instructions updated");
   });
 
   process.on("SIGINT", async () => {

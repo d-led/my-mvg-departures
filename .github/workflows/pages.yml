@@ -67,6 +67,17 @@ jobs:
           echo "✓ config.example.toml found in dist/"
           ls -lh dist/config.example.toml
 
+      - name: Verify agent instructions are present
+        working-directory: spa
+        run: |
+          if [ ! -f "dist/agent-instructions.md" ]; then
+            echo "ERROR: dist/agent-instructions.md not found in dist/"
+            ls -la dist/
+            exit 1
+          fi
+          echo "✓ dist/agent-instructions.md found in dist/"
+          ls -lh dist/agent-instructions.md
+
       - name: Setup Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
