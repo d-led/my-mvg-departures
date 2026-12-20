@@ -32,7 +32,7 @@ The dialog has these modes, as a row that scrolls sideways on a phone:
 - **Manual TOML** - the raw configuration, for pasting an existing config or
   fixing something by hand. The toolbar copies, pastes, tweaks single values and
   opens a full-screen editor on a phone.
-- **Wizard (experimental)** - the step-by-step builder: search stops by name, pick
+- **Add Stops (wizard)** - the step-by-step builder: search stops by name, pick
   their direction headings, and write them into a page.
 - **Delete (current route)** - tick the direction headings a stop should stop
   showing.

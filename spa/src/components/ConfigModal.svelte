@@ -1574,7 +1574,7 @@
           TOML Config
         </button>
         <button class="method-button" onclick={openWizard}>
-          Wizard (experimental)
+          Add Stops (wizard)
         </button>
         <button
           class="method-button"
