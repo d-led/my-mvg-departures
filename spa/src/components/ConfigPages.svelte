@@ -1960,14 +1960,39 @@
   }
 
   .children {
+    --tree-line: #087bc4;
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
     margin: 0;
     padding: 0.25rem 0 0.25rem 0.5rem;
-    border-left: 1px solid #e5e7eb;
+    border-left: 1px solid var(--tree-line);
     min-width: 0;
     box-sizing: border-box;
+  }
+
+  .children .children {
+    --tree-line: #0f766e;
+  }
+
+  .children .children .children {
+    --tree-line: #a21caf;
+  }
+
+  /* Tight horizontal hairline from each branch rail to its direct row. */
+  .children > .row {
+    position: relative;
+  }
+
+  .children > .row::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: calc(-0.5rem - 1px);
+    width: calc(0.5rem + 1px);
+    height: 1px;
+    background: var(--tree-line);
+    pointer-events: none;
   }
 
   .field {
@@ -2223,7 +2248,15 @@
 
 
   :global([data-theme="dark"]) .children {
-    border-left-color: #374151;
+    --tree-line: #60a5fa;
+  }
+
+  :global([data-theme="dark"]) .children .children {
+    --tree-line: #2dd4bf;
+  }
+
+  :global([data-theme="dark"]) .children .children .children {
+    --tree-line: #e879f9;
   }
 
   :global([data-theme="dark"]) .drop-target {
