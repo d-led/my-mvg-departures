@@ -53,7 +53,9 @@ jobs:
         run: |
           npm run build
           SHORT_SHA="${GITHUB_SHA:0:7}"
+          BUILD_TIME="$(date -u +"%Y-%m-%d %H:%M UTC")"
           sed -i "s|__BUILD_SHA__|$SHORT_SHA|g" dist/bundle.js
+          sed -i "s|__BUILD_TIME__|$BUILD_TIME|g" dist/bundle.js
           sed -i '/__BUILD_SHA_HIDE_START__/,/__BUILD_SHA_HIDE_END__/d' dist/css/departures.css
 
       - name: Verify config.example.toml is present

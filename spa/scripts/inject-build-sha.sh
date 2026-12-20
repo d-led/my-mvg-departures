@@ -16,16 +16,18 @@ if [ ! -f "$DIST_DIR/bundle.js" ]; then
 fi
 
 SHA="$(git -C "$REPO_ROOT" rev-parse --short HEAD)"
-echo "Injecting build SHA: $SHA"
+BUILD_TIME="$(date -u +"%Y-%m-%d %H:%M UTC")"
+echo "Injecting build SHA: $SHA ($BUILD_TIME)"
 
 # Portable sed -i (macOS vs GNU)
 replace_in_file() {
   local file="$1"
-  local pattern="$2"
+  local placeholder="$2"
+  local value="$3"
   if sed --version 2>/dev/null | grep -q GNU; then
-    sed -i "s/__BUILD_SHA__/$SHA/g" "$file"
+    sed -i "s|$placeholder|$value|g" "$file"
   else
-    sed -i '' "s/__BUILD_SHA__/$SHA/g" "$file"
+    sed -i '' "s|$placeholder|$value|g" "$file"
   fi
 }
 
@@ -38,10 +40,11 @@ remove_hide_block() {
   fi
 }
 
-replace_in_file "$DIST_DIR/bundle.js"
+replace_in_file "$DIST_DIR/bundle.js" "__BUILD_SHA__" "$SHA"
+replace_in_file "$DIST_DIR/bundle.js" "__BUILD_TIME__" "$BUILD_TIME"
 CSS_FILE="$DIST_DIR/css/departures.css"
 if [ -f "$CSS_FILE" ]; then
   remove_hide_block "$CSS_FILE"
 fi
 
-echo "✓ Build SHA injected. Open the app and check the config dialog footer."
+echo "✓ Build SHA and time injected. Open the app and check the config dialog footer."

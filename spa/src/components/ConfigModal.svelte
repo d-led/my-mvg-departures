@@ -1716,9 +1716,10 @@
         {/if}
       </div>
       <div class="modal-footer">
-        <!-- The deployed commit, filled in by the build (`inject-build-sha.sh`, or
-           the Pages workflow): the placeholder is hidden until then. -->
-        <span class="build-sha">__BUILD_SHA__</span>
+        <!-- The deployed commit and the build time in UTC, filled in by the build
+           (`inject-build-sha.sh`, or the Pages workflow): the placeholders are
+           hidden until then. -->
+        <span class="build-sha">__BUILD_SHA__ · __BUILD_TIME__</span>
         <div class="modal-footer-actions">
           {#if confirmCancel}
             <span class="discard-question">Discard the changes?</span>
