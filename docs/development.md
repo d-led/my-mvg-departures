@@ -41,11 +41,14 @@ cd spa
 ./scripts/test.sh
 
 # Or run individually:
-npm run typecheck  # TypeScript type checking
-npm run check      # Svelte check
-npm run lint       # ESLint
-npm run prettier   # Prettier formatting
-npm test          # Vitest unit tests
+npm run typecheck   # TypeScript type checking
+npm run check       # Svelte check
+npm run lint        # ESLint
+npm run prettier    # Prettier formatting
+npm test           # Vitest unit tests
+npm run crap       # CRAP score (fails above 10)
+npm run duplicates # jscpd copy/paste check
+npm run mutation   # StrykerJS mutation testing
 ```
 
 ### Inky (Python)

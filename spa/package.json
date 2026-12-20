@@ -15,7 +15,11 @@
     "prettier:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "coverage": "vitest run --coverage",
+    "crap": "CRAP=1 vitest run",
+    "duplicates": "jscpd",
+    "mutation": "stryker run"
   },
   "dependencies": {
     "highlight.js": "^11.13.0",
@@ -23,7 +27,11 @@
     "toml-patch": "^0.2.3"
   },
   "devDependencies": {
+    "@barney-media/crap-typescript": "^2.0.2",
+    "@barney-media/crap-typescript-vitest": "^2.0.2",
     "@eslint/js": "^10.0.1",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
     "@types/md5": "^2.3.6",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
@@ -32,6 +40,7 @@
     "eslint": "^10.17.0",
     "eslint-plugin-svelte": "^3.24.1",
     "globals": "^17.15.0",
+    "jscpd": "^5.4.4",
     "jsdom": "^31.3.0",
     "prettier": "^3.10.3",
     "prettier-plugin-svelte": "^4.2.0",

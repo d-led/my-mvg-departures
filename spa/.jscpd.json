@@ -1,0 +1,13 @@
+{
+  "path": ["src", "tests"],
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.svelte-temp/**",
+    "**/htmlcov/**"
+  ],
+  "minTokens": 50,
+  "minLines": 5,
+  "threshold": 5,
+  "reporters": ["console"]
+}

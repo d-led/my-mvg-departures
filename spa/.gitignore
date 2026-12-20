@@ -258,3 +258,7 @@ fabric.properties
 # End of https://www.toptal.com/developers/gitignore/api/svelte,node,visualstudiocode,webstorm+all
 
 .svelte-temp/
+
+# tool reports
+reports
+.stryker-tmp

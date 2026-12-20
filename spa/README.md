@@ -258,6 +258,14 @@ Runs:
 - Prettier formatting (the script rewrites files)
 - Unit tests
 
+Quality gates:
+
+```bash
+npm run crap        # CRAP score per function, fails above 10
+npm run duplicates  # jscpd copy/paste check, fails above 5% duplication
+npm run mutation    # StrykerJS mutation testing (reports in reports/)
+```
+
 ### End-to-end
 
 The SPA is covered by Cypress specs that stub the transit APIs, so they run without network access:

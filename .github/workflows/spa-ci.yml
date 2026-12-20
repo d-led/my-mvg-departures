@@ -64,6 +64,10 @@ jobs:
         working-directory: spa
         run: npm run prettier:check
 
+      - name: Check duplication
+        working-directory: spa
+        run: npm run duplicates
+
       - name: Unit tests
         working-directory: spa
         run: npm test
