@@ -268,5 +268,4 @@ export class MultiStopPoller {
       this.routeDisplay?.wordReplacements,
     );
   }
-
 }
