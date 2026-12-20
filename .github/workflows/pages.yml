@@ -14,13 +14,21 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  checks: write # the called SPA e2e job publishes its JUnit report
 
 concurrency:
   group: "pages"
   cancel-in-progress: false
 
 jobs:
+  spa-ci:
+    uses: ./.github/workflows/spa-ci.yml
+    permissions:
+      contents: read
+      checks: write
+
   build-and-deploy:
+    needs: spa-ci
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -40,11 +48,6 @@ jobs:
         working-directory: spa
         run: |
           npm ci
-
-      - name: Run SPA tests
-        working-directory: spa
-        run: |
-          ./scripts/test.sh
 
       - name: Build SPA
         working-directory: spa
