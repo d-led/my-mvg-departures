@@ -75,4 +75,21 @@ describe("the tweak form", () => {
 
     expect(result).toContain('station_id = "de:09162:9999"');
   });
+
+  it("reads an array-of-tables header as its double brackets", () => {
+    const sections = readTweakSections(CONFIG);
+
+    expect(sections.map((section) => section.heading)).toContain("[[routes]]");
+  });
+
+  it("keeps a bracket inside a quoted header key out of the heading", () => {
+    const sections = readTweakSections(`["a]b"]\nkey = 1\n`);
+
+    expect(sections).toEqual([expect.objectContaining({ heading: '["a]b"]' })]);
+  });
+
+  it("ignores a bracketed line that is not a heading", () => {
+    expect(readTweakSections("[display] trailing\nkey = 1\n")).toEqual([]);
+    expect(readTweakSections("[display\nkey = 1\n")).toEqual([]);
+  });
 });

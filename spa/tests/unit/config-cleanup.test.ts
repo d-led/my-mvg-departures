@@ -122,6 +122,41 @@ station_name = "Balanstr."
     );
   });
 
+  it("puts the legacy stops before the display table of the route at /", () => {
+    const toml = `[[stops]]
+station_id = "de:09162:1110"
+station_name = "Giesing"
+
+[[routes]]
+path = "/"
+
+[[routes.display]]
+title = "Home"
+`;
+
+    const result = cleanUpConfigToml(toml);
+
+    expect(result.toml).toContain("Giesing");
+    expect(result.toml.indexOf("Giesing")).toBeLessThan(
+      result.toml.indexOf("[[routes.display]]"),
+    );
+  });
+
+  it("appends the legacy stops to a route at / that has no sub-tables yet", () => {
+    const toml = `[[stops]]
+station_id = "de:09162:1110"
+station_name = "Giesing"
+
+[[routes]]
+path = "/"
+`;
+
+    const result = cleanUpConfigToml(toml);
+
+    expect(result.toml).toContain("[[routes.stops]]");
+    expect(result.toml).toContain('station_name = "Giesing"');
+  });
+
   it("drops the display keys the SPA never renders", () => {
     const toml = `
 [display]

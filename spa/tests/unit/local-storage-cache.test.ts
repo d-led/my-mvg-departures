@@ -73,6 +73,40 @@ describe("LocalStorageCache", () => {
     expect(cached).toBeNull();
   });
 
+  it("clears old entries and retries when the quota is full", async () => {
+    const setItem = vi.mocked(localStorage.setItem);
+    setItem.mockImplementationOnce(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    const departures = [
+      createDeparture({
+        time: new Date(Date.now() + 300000),
+        plannedTime: new Date(Date.now() + 300000),
+        line: "U6",
+        destination: "Garching",
+        transportType: "U-Bahn",
+      }),
+    ];
+
+    await cache.set("de:09162:1110", departures);
+
+    expect(setItem).toHaveBeenCalledWith(
+      "mvg_departures_cache_de:09162:1110",
+      expect.any(String),
+    );
+  });
+
+  it("gives up without clearing when storage fails for another reason", async () => {
+    const removeItem = vi.mocked(localStorage.removeItem);
+    vi.mocked(localStorage.setItem).mockImplementationOnce(() => {
+      throw new Error("private mode");
+    });
+
+    await cache.set("de:09162:1110", []);
+
+    expect(removeItem).not.toHaveBeenCalled();
+  });
+
   it("should clear all cache entries", async () => {
     await cache.set("de:09162:1110", []);
     await cache.set("de:09162:1056", []);

@@ -11,6 +11,72 @@ describe("DepartureGroupingService", () => {
 
   const service = new DepartureGroupingService(mockRepository);
 
+  it("asks the repository for the configured fetch window", async () => {
+    const getDepartures = vi.fn().mockResolvedValue([]);
+    const service = new DepartureGroupingService({ getDepartures });
+
+    await service.getGroupedDepartures(
+      createStopConfiguration({
+        stationId: "de:09162:1110",
+        stationName: "Giesing",
+      }),
+    );
+
+    expect(getDepartures).toHaveBeenCalledWith("de:09162:1110", {
+      limit: 50,
+      offsetMinutes: 0,
+      durationMinutes: 120,
+    });
+  });
+
+  it("widens the fetch window so a long hours-in-advance horizon is covered", async () => {
+    const getDepartures = vi.fn().mockResolvedValue([]);
+    const service = new DepartureGroupingService({ getDepartures });
+
+    await service.getGroupedDepartures(
+      createStopConfiguration({
+        stationId: "de:09162:1110",
+        stationName: "Giesing",
+        maxDeparturesFetch: 10,
+        fetchMaxMinutesInAdvance: 30,
+        departureLeewayMinutes: 5,
+        maxHoursInAdvance: 3,
+      }),
+    );
+
+    expect(getDepartures).toHaveBeenCalledWith("de:09162:1110", {
+      limit: 90,
+      offsetMinutes: 5,
+      durationMinutes: 180,
+    });
+  });
+
+  it("returns the grouped departures the repository gave it", async () => {
+    const now = new Date();
+    const departure = createDeparture({
+      time: new Date(now.getTime() + 300000),
+      plannedTime: new Date(now.getTime() + 300000),
+      line: "U6",
+      destination: "Garching-Forschungszentrum",
+      transportType: "U-Bahn",
+    });
+    const getDepartures = vi.fn().mockResolvedValue([departure]);
+    const service = new DepartureGroupingService({ getDepartures });
+
+    const groups = await service.getGroupedDepartures(
+      createStopConfiguration({
+        stationId: "de:09162:1110",
+        stationName: "Giesing",
+        directionMappings: {
+          "->Garching": ["U6 Garching-Forschungszentrum"],
+        },
+      }),
+    );
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0].departures).toEqual([departure]);
+  });
+
   it("should group departures by direction", () => {
     const now = new Date();
     const departures = [

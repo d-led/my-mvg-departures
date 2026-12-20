@@ -454,6 +454,35 @@ describe("direction headings", () => {
     });
   });
 
+  it("appends a new heading below the existing rows of a table", () => {
+    const edited = updateConfigPage(WITH_DIRECTIONS, 0, {
+      path: "/",
+      title: "/",
+      stops: [
+        {
+          label: "",
+          showUngrouped: true,
+          directions: [
+            { direction: "->City", patterns: ["U2 Messestadt", "19 Pasing"] },
+            {
+              direction: "->Norden",
+              patterns: ["U3 Moosach", "U6 Fröttmaning"],
+            },
+            { direction: "->West", patterns: ["U5 Laimer Platz"] },
+          ],
+        },
+        { label: "", showUngrouped: false, directions: [] },
+      ],
+    });
+
+    expect(readConfigPages(edited)[0].stops[0].directions).toEqual([
+      { direction: "->City", patterns: ["U2 Messestadt", "19 Pasing"] },
+      { direction: "->Norden", patterns: ["U3 Moosach", "U6 Fröttmaning"] },
+      { direction: "->West", patterns: ["U5 Laimer Platz"] },
+    ]);
+    expect(edited).toContain('station_name = "Karlsplatz"');
+  });
+
   it("drops the heading table when the last heading is removed", () => {
     const edited = updateConfigPage(WITH_DIRECTIONS, 0, {
       path: "/",

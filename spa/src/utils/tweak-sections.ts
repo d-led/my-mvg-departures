@@ -15,14 +15,10 @@ export type TweakSection = { heading: string; entries: TweakEntry[] };
 
 const KEY_VALUE = /^\s*([a-z][a-z0-9_]*)\s*=\s*(.*)$/;
 
-/** The `[table]` text of a header line, or null when the line is not one. */
-function sectionHeader(line: string): string | null {
-  const text = line.trim();
-  if (!text.startsWith("[")) {
-    return null;
-  }
+/** The index of a header's closing bracket, past quotes and `[[` pairs. */
+function closingBracket(text: string, from: number): number {
   let quote: string | null = null;
-  for (let at = 1; at < text.length; at += 1) {
+  for (let at = from; at < text.length; at += 1) {
     const char = text[at];
     if (quote !== null) {
       if (char === quote) {
@@ -34,14 +30,25 @@ function sectionHeader(line: string): string | null {
       quote = char;
       continue;
     }
-    if (char !== "]") {
-      continue;
+    if (char === "]") {
+      return text[at + 1] === "]" ? at + 1 : at;
     }
-    const end = text[at + 1] === "]" ? at + 1 : at;
-    const rest = text.slice(end + 1).trim();
-    return rest === "" || rest.startsWith("#") ? text.slice(0, end + 1) : null;
   }
-  return null;
+  return -1;
+}
+
+/** The `[table]` text of a header line, or null when the line is not one. */
+function sectionHeader(line: string): string | null {
+  const text = line.trim();
+  if (!text.startsWith("[")) {
+    return null;
+  }
+  const end = closingBracket(text, 1);
+  if (end === -1) {
+    return null;
+  }
+  const rest = text.slice(end + 1).trim();
+  return rest === "" || rest.startsWith("#") ? text.slice(0, end + 1) : null;
 }
 
 /** A double-quoted string's text, its escapes unquoted; comment left behind. */

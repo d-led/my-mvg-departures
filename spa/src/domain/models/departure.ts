@@ -17,7 +17,7 @@ export interface Departure {
   stopPointGlobalId: string | null;
 }
 
-export function createDeparture(data: {
+type DepartureInput = {
   time: Date | number;
   plannedTime: Date | number;
   delaySeconds?: number | null;
@@ -32,24 +32,33 @@ export function createDeparture(data: {
   isCancelled?: boolean;
   messages?: string[];
   stopPointGlobalId?: string | null;
-}): Departure {
+};
+
+function asDate(value: Date | number): Date {
+  return value instanceof Date ? value : new Date(value);
+}
+
+function departureFlags(data: DepartureInput) {
   return {
-    time: data.time instanceof Date ? data.time : new Date(data.time),
-    plannedTime:
-      data.plannedTime instanceof Date
-        ? data.plannedTime
-        : new Date(data.plannedTime),
     delaySeconds: data.delaySeconds ?? null, // Match Python: defaults to None, not 0
-    platform: data.platform ?? null,
-    stopPosition: data.stopPosition ?? null,
     platformChanged: data.platformChanged ?? false,
     isRealtime: data.isRealtime ?? false,
-    line: data.line,
-    destination: data.destination,
-    transportType: data.transportType,
     icon: data.icon ?? "",
     isCancelled: data.isCancelled ?? false,
     messages: data.messages ?? [],
+  };
+}
+
+export function createDeparture(data: DepartureInput): Departure {
+  return {
+    time: asDate(data.time),
+    plannedTime: asDate(data.plannedTime),
+    platform: data.platform ?? null,
+    stopPosition: data.stopPosition ?? null,
+    ...departureFlags(data),
+    line: data.line,
+    destination: data.destination,
+    transportType: data.transportType,
     stopPointGlobalId: data.stopPointGlobalId ?? null,
   };
 }

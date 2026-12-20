@@ -5,6 +5,10 @@ const CACHE_PREFIX = "mvg_departures_cache_";
 const CACHE_TTL_PREFIX = "mvg_departures_cache_ttl_";
 const DEFAULT_TTL_SECONDS = 60;
 
+function isQuotaError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "QuotaExceededError";
+}
+
 export class LocalStorageCache implements DepartureCache {
   async get(stationId: string): Promise<Departure[] | null> {
     try {
@@ -49,32 +53,32 @@ export class LocalStorageCache implements DepartureCache {
     ttlSeconds: number = DEFAULT_TTL_SECONDS,
   ): Promise<void> {
     try {
-      const cacheKey = `${CACHE_PREFIX}${stationId}`;
-      const ttlKey = `${CACHE_TTL_PREFIX}${stationId}`;
-
-      const ttl = Date.now() + ttlSeconds * 1000;
-      localStorage.setItem(cacheKey, JSON.stringify(departures));
-      localStorage.setItem(ttlKey, ttl.toString());
+      this.write(stationId, departures, ttlSeconds);
     } catch (error) {
       console.error(`Failed to set cache for ${stationId}:`, error);
-      // If storage is full, try to clear old entries
-      if (
-        error instanceof DOMException &&
-        error.name === "QuotaExceededError"
-      ) {
-        await this.clear();
-        // Retry once
-        try {
-          const cacheKey = `${CACHE_PREFIX}${stationId}`;
-          const ttlKey = `${CACHE_TTL_PREFIX}${stationId}`;
-          const ttl = Date.now() + ttlSeconds * 1000;
-          localStorage.setItem(cacheKey, JSON.stringify(departures));
-          localStorage.setItem(ttlKey, ttl.toString());
-        } catch (retryError) {
-          console.error(`Failed to set cache after clearing:`, retryError);
-        }
+      if (!isQuotaError(error)) {
+        return;
+      }
+      // If storage is full, try to clear old entries and retry once
+      await this.clear();
+      try {
+        this.write(stationId, departures, ttlSeconds);
+      } catch (retryError) {
+        console.error(`Failed to set cache after clearing:`, retryError);
       }
     }
+  }
+
+  private write(
+    stationId: string,
+    departures: Departure[],
+    ttlSeconds: number,
+  ): void {
+    const cacheKey = `${CACHE_PREFIX}${stationId}`;
+    const ttlKey = `${CACHE_TTL_PREFIX}${stationId}`;
+    const ttl = Date.now() + ttlSeconds * 1000;
+    localStorage.setItem(cacheKey, JSON.stringify(departures));
+    localStorage.setItem(ttlKey, ttl.toString());
   }
 
   async clear(): Promise<void> {
