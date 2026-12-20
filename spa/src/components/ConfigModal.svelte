@@ -1275,7 +1275,7 @@
           onclick={startCleanup}
         >
           <span
-            class="method-icon"
+            class="method-icon method-icon-large"
             style="--method-icon: url('assets/scrub-cloth-cleaning-icon.svg')"
             aria-hidden="true"
           ></span>
@@ -1290,7 +1290,7 @@
           onclick={() => (view = "pages")}
         >
           <span
-            class="method-icon"
+            class="method-icon method-icon-large"
             style="--method-icon: url('assets/settings-line-icon.svg')"
             aria-hidden="true"
           ></span>
@@ -1833,7 +1833,7 @@
     gap: 0.35rem;
     min-width: 2.75rem;
     min-height: 2.75rem;
-    padding: 0.5rem 0.75rem;
+    padding: 0.5rem 0.5rem;
     background: none;
     border: none;
     border-bottom: 2px solid transparent;
@@ -1870,11 +1870,16 @@
   .method-icon {
     display: inline-block;
     flex: 0 0 auto;
-    width: 1.35rem;
-    height: 1.35rem;
+    width: 1.4rem;
+    height: 1.4rem;
     background-color: currentColor;
     -webkit-mask: var(--method-icon) center / contain no-repeat;
     mask: var(--method-icon) center / contain no-repeat;
+  }
+
+  .method-icon-large {
+    width: 1.8rem;
+    height: 1.8rem;
   }
 
   .delete-route-label {
