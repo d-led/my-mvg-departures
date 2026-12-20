@@ -249,9 +249,14 @@ describe("configuration dialogs on a phone", () => {
     cy.openConfigRoute("Home");
     cy.openConfigStop("Giesing");
     cy.addConfigDirection();
-    cy.retypeConfigInput("Name of direction 2 of Giesing", "->Norden");
+    cy.retypeConfigInput(
+      "Filter heading for direction 2 of Giesing",
+      "->Norden",
+    );
     cy.expectNoSidewaysScroll();
-    cy.configInput("Add a match to direction 2 of Giesing").type("U2 Messestadt{enter}");
+    cy.configInput("Add match text to direction 2 of Giesing").type(
+      "U2 Messestadt{enter}",
+    );
 
     cy.saveConfigDialog();
     cy.storedConfig().should("contain", '"->Norden"');

@@ -1297,11 +1297,11 @@
                       {#if openHeading === headingIndex}
                         <div class="children">
                           <label class="field">
-                            <span>Name</span>
+                            <span>Filter heading</span>
                             <input
                               value={heading.direction}
-                              placeholder="->City"
-                              aria-label={`Name of direction ${headingIndex + 1} of ${stop.name}`}
+                              placeholder="e.g. ->City"
+                              aria-label={`Filter heading for direction ${headingIndex + 1} of ${stop.name}`}
                               onchange={(event) =>
                                 renameHeading(
                                   pageIndex,
@@ -1312,21 +1312,26 @@
                                 )}
                             />
                           </label>
+                          <p class="note">
+                            Departures appear under this heading when their
+                            type, line or destination contains any match below.
+                          </p>
 
                           <!-- A direction is a filter: every match is kept as
                              text, so "18 Stachus", "18" and "Stachus" all work
                              and stay editable instead of being toggled away. -->
                           <div class="matches" data-role="matches">
+                            <p class="filter-label">Match text</p>
                             {#if heading.patterns.length === 0}
                               <p class="note">
-                                No match yet - this direction filters nothing.
+                                No match yet — this filter shows nothing.
                               </p>
                             {/if}
                             {#each heading.patterns as pattern, patternIndex (patternIndex)}
                               <div class="match" data-role="match">
                                 <input
                                   value={pattern}
-                                  aria-label={`Match ${patternIndex + 1} of ${headingTitle(heading)}`}
+                                  aria-label={`Match text ${patternIndex + 1} of ${headingTitle(heading)}`}
                                   onchange={(event) =>
                                     setMatch(
                                       pageIndex,
@@ -1340,7 +1345,7 @@
                                 <button
                                   type="button"
                                   class="icon-button"
-                                  aria-label={`Remove the match ${pattern || patternIndex + 1} from ${headingTitle(heading)}`}
+                                  aria-label={`Remove match text ${pattern || patternIndex + 1} from ${headingTitle(heading)}`}
                                   onclick={() =>
                                     removeMatch(
                                       pageIndex,
@@ -1357,10 +1362,10 @@
                           </div>
 
                           <label class="field">
-                            <span>Add a match</span>
+                            <span>Add match text</span>
                             <input
-                              placeholder="18 Stachus, 18, or Stachus"
-                              aria-label={`Add a match to direction ${headingIndex + 1} of ${stop.name}`}
+                              placeholder="e.g. 18 Stachus, 18, or Stachus"
+                              aria-label={`Add match text to direction ${headingIndex + 1} of ${stop.name}`}
                               onchange={(event) =>
                                 addTypedMatch(
                                   pageIndex,
@@ -1386,16 +1391,19 @@
                             {:else}
                               {#if linesShownFor(stop).length > 6}
                                 <label class="field">
-                                  <span>Filter the lines</span>
+                                  <span>Search lines and destinations</span>
                                   <input
                                     value={lineFilter}
                                     placeholder="18, S3, Stachus…"
-                                    aria-label={`Filter the lines of ${stop.name}`}
+                                    aria-label={`Search lines and destinations of ${stop.name}`}
                                     oninput={(event) =>
                                       (lineFilter = event.currentTarget.value)}
                                   />
                                 </label>
                               {/if}
+                              <p class="filter-label">
+                                Pick a line or destination to add as match text
+                              </p>
                               {#each shownLines(stop) as line (line.line)}
                                 <div class="line-row">
                                   <button
@@ -1409,7 +1417,8 @@
                                     aria-pressed={heading.patterns.includes(
                                       line.line,
                                     )}
-                                    aria-label={`Add every ${line.line} of ${stop.name}`}
+                                    aria-label={`Add the line ${line.line} as match text`}
+                                    title={`Add the line ${line.line} as match text`}
                                     onclick={() =>
                                       addMatch(
                                         pageIndex,
@@ -1424,14 +1433,18 @@
                                   <button
                                     class="chip"
                                     aria-expanded={openLine === line.line}
-                                    aria-label={`Show the destinations of ${line.line}`}
+                                    aria-label={`Show the ${line.destinations.length} destinations of ${line.line}`}
+                                    title={`Show the ${line.destinations.length} destinations of ${line.line}`}
                                     onclick={() =>
                                       (openLine =
                                         openLine === line.line
                                           ? null
                                           : line.line)}
                                   >
-                                    {line.destinations.length} ▾
+                                    {line.destinations.length}
+                                    {line.destinations.length === 1
+                                      ? "destination"
+                                      : "destinations"} ▾
                                   </button>
                                   {#if openLine === line.line}
                                     {#each line.destinations as destination (destination)}
@@ -1451,7 +1464,7 @@
                                             destination,
                                           ),
                                         )}
-                                        aria-label={`Add ${line.line} ${destination}`}
+                                        aria-label={`Add ${line.line} ${destination} as match text`}
                                         onclick={() =>
                                           addMatch(
                                             pageIndex,
@@ -1711,6 +1724,7 @@
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
+    min-height: 2.75rem;
     line-height: 1;
   }
 
@@ -2074,10 +2088,6 @@
     gap: 0.5rem;
   }
 
-  .actions :global(.button) {
-    min-height: 2.75rem;
-  }
-
   .cfg .danger {
     border: 1px solid #fca5a5;
     background: transparent;
@@ -2109,6 +2119,13 @@
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
+  }
+
+  .filter-label {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #4b5563;
   }
 
   .icon-button {
@@ -2237,6 +2254,7 @@
   :global([data-theme="dark"]) .row .meta,
   :global([data-theme="dark"]) .note,
   :global([data-theme="dark"]) .field,
+  :global([data-theme="dark"]) .filter-label,
   :global([data-theme="dark"]) .cfg-title {
     color: #9ca3af;
   }

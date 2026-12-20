@@ -252,7 +252,9 @@ describe("SPA configurator", () => {
     cy.openConfigRoute("Home");
     cy.openConfigStop("Giesing");
     cy.openConfigDirection();
-    cy.configInput("Add a match to direction 1 of Giesing").type("N44{enter}");
+    cy.configInput("Add match text to direction 1 of Giesing").type(
+      "N44{enter}",
+    );
 
     cy.configMatches().last().should("have.value", "N44");
     cy.saveConfigDialog();
@@ -270,8 +272,13 @@ describe("SPA configurator", () => {
     cy.openConfigStop("Hauptbahnhof");
     cy.addConfigDirection();
 
-    cy.retypeConfigInput("Name of direction 1 of Hauptbahnhof", "->Norden");
-    cy.configInput("Add a match to direction 1 of Hauptbahnhof").type("U3 Moosach{enter}");
+    cy.retypeConfigInput(
+      "Filter heading for direction 1 of Hauptbahnhof",
+      "->Norden",
+    );
+    cy.configInput("Add match text to direction 1 of Hauptbahnhof").type(
+      "U3 Moosach{enter}",
+    );
     cy.saveConfigDialog();
 
     cy.storedConfig().should((saved) => {
