@@ -1099,10 +1099,14 @@
             class={{
               "page-row": true,
               dragging: drag?.role === "page" && drag.from === pageIndex,
-              "drop-target":
+              "drop-before":
                 drag?.role === "page" &&
                 drag.over === pageIndex &&
-                drag.from !== pageIndex,
+                drag.from > pageIndex,
+              "drop-after":
+                drag?.role === "page" &&
+                drag.over === pageIndex &&
+                drag.from < pageIndex,
             }}
           >
             <button
@@ -1236,11 +1240,16 @@
                       drag?.role === "stop" &&
                       drag.pageIndex === pageIndex &&
                       drag.from === stopIndex,
-                    "drop-target":
+                    "drop-before":
                       drag?.role === "stop" &&
                       drag.pageIndex === pageIndex &&
                       drag.over === stopIndex &&
-                      drag.from !== stopIndex,
+                      drag.from > stopIndex,
+                    "drop-after":
+                      drag?.role === "stop" &&
+                      drag.pageIndex === pageIndex &&
+                      drag.over === stopIndex &&
+                      drag.from < stopIndex,
                   }}
                   data-role="stop-row"
                   data-page={pageIndex}
@@ -1869,6 +1878,7 @@
 
   .row,
   .page-row {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 0.125rem;
@@ -1966,10 +1976,25 @@
     opacity: 0.45;
   }
 
-  .drop-target {
-    outline: 2px solid #087bc4;
-    outline-offset: -2px;
-    background: #eff6ff;
+  .drop-before::after,
+  .drop-after::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    height: 2px;
+    border-radius: 999px;
+    background: #087bc4;
+    pointer-events: none;
+  }
+
+  .drop-before::after {
+    top: -1px;
+  }
+
+  .drop-after::after {
+    bottom: -1px;
   }
 
   /* The grip is the only part that starts a drag; the rest of the row opens
@@ -2096,10 +2121,6 @@
   }
 
   /* Tight horizontal hairline from each branch rail to its direct row. */
-  .children > .row {
-    position: relative;
-  }
-
   .children > .row::before {
     content: "";
     position: absolute;
@@ -2379,8 +2400,9 @@
     --tree-line: #e879f9;
   }
 
-  :global([data-theme="dark"]) .drop-target {
-    background: #172554;
+  :global([data-theme="dark"]) .drop-before::after,
+  :global([data-theme="dark"]) .drop-after::after {
+    background: #60a5fa;
   }
 
   :global([data-theme="dark"]) .field input,
