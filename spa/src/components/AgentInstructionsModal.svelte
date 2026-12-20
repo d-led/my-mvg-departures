@@ -1,5 +1,4 @@
 <script lang="ts">
-  /* global HTMLDivElement, URL */
   import { onDestroy, onMount } from "svelte";
   import { fetchWithTimeout } from "../utils/http.js";
 

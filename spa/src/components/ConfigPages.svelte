@@ -1,5 +1,4 @@
 <script lang="ts">
-  /* global HTMLInputElement, PointerEvent */
   import { SvelteMap } from "svelte/reactivity";
   import DisplayFields from "./DisplayFields.svelte";
   import {

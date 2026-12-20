@@ -1,6 +1,5 @@
 <script lang="ts">
   /* eslint-disable svelte/prefer-svelte-reactivity */
-  /* global HTMLInputElement, HTMLTextAreaElement, URL */
   import { tick } from "svelte";
   import { LocalStorageConfigStorage } from "../adapters/storage/local-storage-config-storage.js";
   import { ConfigParser } from "../adapters/config/config-parser.js";

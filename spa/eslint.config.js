@@ -1,110 +1,50 @@
 import js from "@eslint/js";
-import tseslint from "@typescript-eslint/eslint-plugin";
-import tsparser from "@typescript-eslint/parser";
+import { defineConfig } from "eslint/config";
+import globals from "globals";
 import svelte from "eslint-plugin-svelte";
 import svelteParser from "svelte-eslint-parser";
+import tseslint from "typescript-eslint";
 
-export default [
+export default defineConfig(
+  {
+    ignores: [
+      "dist/**",
+      "node_modules/**",
+      ".svelte-temp/**",
+      "htmlcov/**",
+      "coverage/**",
+    ],
+  },
   js.configs.recommended,
+  ...tseslint.configs.recommended,
+  ...svelte.configs["flat/recommended"],
   {
     files: ["build.js"],
     languageOptions: {
-      globals: {
-        __dirname: "readonly",
-        __filename: "readonly",
-        process: "readonly",
-        console: "readonly",
-        Buffer: "readonly",
-        require: "readonly",
-        module: "readonly",
-        exports: "readonly",
-        clearTimeout: "readonly",
-      },
+      globals: globals.node,
     },
   },
   {
-    files: ["**/*.{js,ts}"],
+    files: ["src/**/*.{js,ts}"],
     languageOptions: {
-      parser: tsparser,
       parserOptions: {
         ecmaVersion: 2022,
         sourceType: "module",
       },
-      globals: {
-        fetch: "readonly",
-        window: "readonly",
-        document: "readonly",
-        localStorage: "readonly",
-        console: "readonly",
-        alert: "readonly",
-        clearInterval: "readonly",
-        setInterval: "readonly",
-        setTimeout: "readonly",
-        clearTimeout: "readonly",
-        requestAnimationFrame: "readonly",
-        cancelAnimationFrame: "readonly",
-        HTMLElement: "readonly",
-        HTMLLinkElement: "readonly",
-        SVGElement: "readonly",
-        Element: "readonly",
-        DOMException: "readonly",
-        AbortController: "readonly",
-        RequestInit: "readonly",
-        Response: "readonly",
-        PositionCallback: "readonly",
-        PositionErrorCallback: "readonly",
-        GeolocationPosition: "readonly",
-        GeolocationPositionError: "readonly",
-        KeyboardEvent: "readonly",
-        Event: "readonly",
-        getComputedStyle: "readonly",
-        URL: "readonly",
-      },
-    },
-    plugins: {
-      "@typescript-eslint": tseslint,
-    },
-    rules: {
-      ...tseslint.configs.recommended.rules,
-      "@typescript-eslint/no-explicit-any": "warn",
-      "@typescript-eslint/explicit-module-boundary-types": "off",
-      "no-undef": "error",
-      "no-unused-vars": "off",
+      globals: globals.browser,
     },
   },
-  ...svelte.configs["flat/recommended"],
   {
     files: ["**/*.svelte"],
     languageOptions: {
       parser: svelteParser,
       parserOptions: {
-        parser: tsparser,
+        parser: tseslint.parser,
       },
       globals: {
-        fetch: "readonly",
-        window: "readonly",
-        document: "readonly",
-        localStorage: "readonly",
-        navigator: "readonly",
-        console: "readonly",
-        alert: "readonly",
-        clearInterval: "readonly",
-        setInterval: "readonly",
-        setTimeout: "readonly",
-        clearTimeout: "readonly",
-        requestAnimationFrame: "readonly",
-        cancelAnimationFrame: "readonly",
-        HTMLElement: "readonly",
-        HTMLLinkElement: "readonly",
-        SVGElement: "readonly",
-        Element: "readonly",
-        KeyboardEvent: "readonly",
-        Event: "readonly",
-        getComputedStyle: "readonly",
+        ...globals.browser,
+        ...globals.svelte,
       },
-    },
-    plugins: {
-      "@typescript-eslint": tseslint,
     },
     rules: {
       "no-unused-vars": "off",
@@ -112,24 +52,16 @@ export default [
         "error",
         { argsIgnorePattern: "^_" },
       ],
+      "@typescript-eslint/no-explicit-any": "warn",
     },
   },
   {
     files: ["tests/**/*.ts"],
     languageOptions: {
       globals: {
-        describe: "readonly",
-        it: "readonly",
-        expect: "readonly",
-        vi: "readonly",
-        beforeEach: "readonly",
-        global: "readonly",
-        setTimeout: "readonly",
-        Storage: "readonly",
+        ...globals.browser,
+        ...globals.vitest,
       },
     },
   },
-  {
-    ignores: ["dist/**", "node_modules/**", ".svelte-temp/**", "htmlcov/**"],
-  },
-];
+);

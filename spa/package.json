@@ -26,13 +26,12 @@
     "@eslint/js": "^10.0.1",
     "@types/md5": "^2.3.6",
     "@types/node": "^26.6.12",
-    "@typescript-eslint/eslint-plugin": "^8.76.0",
-    "@typescript-eslint/parser": "^8.76.0",
     "@vitest/coverage-v8": "^5.1.2",
     "@vitest/ui": "^5.1.2",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "eslint-plugin-svelte": "^3.24.1",
+    "globals": "^17.15.0",
     "jsdom": "^31.3.0",
     "prettier": "^3.10.3",
     "prettier-plugin-svelte": "^4.2.0",
@@ -40,6 +39,7 @@
     "svelte-check": "^4.8.1",
     "toml": "^5.0.1",
     "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"
   },
   "allowScripts": {
