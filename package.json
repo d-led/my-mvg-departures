@@ -2,6 +2,7 @@
   "name": "my-mvg-departures",
   "version": "0.0.1",
   "description": "MVG Departures Dashboard - E2E Tests",
+  "license": "MPL-2.0",
   "private": true,
   "scripts": {
     "e2e": "cypress run --e2e --browser chrome --spec 'cypress/e2e/!(screenshot).cy.js'",

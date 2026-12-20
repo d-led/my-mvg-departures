@@ -7,37 +7,36 @@ Client-side Single Page Application for displaying MVG departures. Runs entirely
 ## Features
 
 - **Client-side only**: No server required - runs entirely in the browser
-- **Configuration wizard**: Interactive UI to generate TOML config (click the config icon ⚙️)
-- **MVG API integration**: Fetches departures directly from MVG API
+- **Configurator**: Tree editor for routes, stops, direction filters and display settings, with drag-and-drop and keyboard reordering (gear icon in the status bar)
+- **Transit providers**: MVG (Munich), VBB (Berlin/Brandenburg), VRR (NRW) and BVG stop search
 - **LocalStorage caching**: Caches departures for offline viewing
 - **Route switching**: Switch between different route configurations via URL paths
-- **Same view as server version**: Maintains the exact same UI/UX as the server-side version
-- **Pinch zoom support**: Zoom in/out without breaking the layout
+- **Config-compatible**: Route and stop tables work across the SPA, server and Inky versions
 
 ## Configuration
 
-The SPA includes an interactive configuration UI, opened by clicking the config icon (⚙️) in the status bar at the bottom of the page.
+The SPA includes an interactive configuration UI, opened by clicking the gear icon in the status bar at the bottom of the page.
 
-The dialog has these modes, as a row that scrolls sideways on a phone:
+The dialog has a row of modes that scrolls sideways on a phone. **TOML Config** is text; the other modes are icon buttons with accessible names and hover tooltips:
 
-- **Pages** (the default) - a card for the settings every page inherits
-  (`[display]`: refresh interval, theme, fonts and the rest) and one card per
-  screen: its title, its path and its stops. Drag a card (or use the arrows) to
-  change the order the pages appear in, **Edit** opens the page's form - title,
-  path, this page's own display settings, and per stop its direction headings (the
-  name and the one-per-line matches) plus the heading for departures that match
-  none and whether they are shown at all - and the page or a single stop can be
-  deleted, each asking first. **New page** adds an empty one and **Add stops…**
-  brings up the wizard for it.
-- **Manual TOML** - the raw configuration, for pasting an existing config or
-  fixing something by hand. The toolbar copies, pastes, tweaks single values and
-  opens a full-screen editor on a phone.
-- **Add Stops (wizard)** - the step-by-step builder: search stops by name, pick
-  their direction headings, and write them into a page.
-- **Remove** - tick direction headings on the current route to drop them, or
-  tick whole pages to delete them, then review and confirm.
-- **Clean up** - prepare the rewrite for configs written for the server version,
-  then review it: **Apply clean-up** or **Cancel clean-up**.
+- **TOML Config** (the default) - the raw configuration, for pasting an existing
+  config or fixing something by hand. The toolbar copies, pastes, tweaks single
+  values and opens a full-screen editor on a phone.
+- **Add stops (wizard)** (plus and magic icons) - the step-by-step builder:
+  search stops by name, pick their direction headings, and write them into a page.
+- **Remove stops or routes** (× icon) - tick direction headings on the current
+  route to drop them, or tick whole routes to delete them, then review and
+  confirm.
+- **Clean up configuration** (scrub-cloth icon) - prepare the rewrite for configs
+  written for the server version, then review it: **Apply clean-up** or
+  **Cancel clean-up**.
+- **Configurator** (settings icon) - the tree editor: **Defaults for every page**
+  edits `[display]`, the **Next to me** row edits or restores `[[on_the_run]]`,
+  and each route row opens its stops (showing their platform/stand identity).
+  Drag a route or stop by its grip or label (or press Alt+Arrow on the grip) to
+  reorder it; **Edit route** edits the route, opening a stop reveals its inline
+  form for name, filter heading and settings, and **Add route** / **Add stop** add
+  entries. Deletes ask for confirmation first.
 
 Everything is an edit of the file: nothing is stored until **Save**, **Cancel**
 asks before dropping unsaved edits, and applying an unchanged form changes
@@ -128,10 +127,11 @@ A config written for the server keeps loading:
 - `departures_per_page`, `page_rotation_seconds`, `pagination_enabled` and
   `banner_color` are not rendered by the SPA.
 
-To get rid of them, open the config dialog and press **Clean up**: it prepares the
-rewrite, keeps your comments, and says what it would remove. Nothing changes until
-you press **Apply clean-up** — **Cancel clean-up** leaves the text as it was, and
-nothing is saved either way until you press **Save**.
+To get rid of them, open the config dialog and press the scrub-cloth **Clean up**
+icon (accessible name **Clean up configuration**): it prepares the rewrite, keeps
+your comments, and says what it would remove. Nothing changes until you press
+**Apply clean-up** — **Cancel clean-up** leaves the text as it was, and nothing
+is saved either way until you press **Save**.
 
 The "Next to me" page is one optional `[[on_the_run]]` table, so it is easy to lose
 by accident. The dialog says whether the page is part of the config and offers
@@ -171,8 +171,8 @@ with a 250 m radius.
 Berlin stops read the VBB API, so they say `api_provider = "vbb"`; Wuppertal stops
 read the VRR HAFAS EFA API through the CORS proxy, so they say `api_provider = "vrr"`;
 Munich, Augsburg, Nuremberg and Erlangen use the default MVG API and need no line.
-The dialog's split example button loads **Giesing** (MVG) by default and offers the
-other city samples in its drop-down.
+The dialog's **Example: MVG** button loads **Giesing** by default; its drop-down
+offers the other city samples.
 
 Wuppertal has no CORS header on its EFA API (`efa.vrr.de`), so the SPA calls it
 through the proxy described below; the stop id is the EFA gid (`de:05124:11376` for
@@ -225,7 +225,7 @@ For configuration details and patterns, see the main [README.md](../README.md#co
 ./scripts/setup.sh
 ```
 
-This will install all Node.js dependencies.
+Installs all Node.js dependencies.
 
 ## Development
 
@@ -233,7 +233,8 @@ This will install all Node.js dependencies.
 ./scripts/dev.sh
 ```
 
-Starts a development server with hot reload at `http://localhost:8000`.
+Starts the development server at `http://localhost:8000`; source changes rebuild
+the served bundle.
 
 ## Building
 
@@ -251,15 +252,15 @@ Builds the production bundle to `dist/` directory.
 
 Runs:
 
-- Svelte check (a11y + diagnostics)
 - TypeScript type checking
+- Svelte check (a11y + diagnostics)
 - ESLint
-- Prettier formatting check
+- Prettier formatting (the script rewrites files)
 - Unit tests
 
 ### End-to-end
 
-The SPA is covered by Cypress specs that stub the MVG API, so they run without network access:
+The SPA is covered by Cypress specs that stub the transit APIs, so they run without network access:
 
 ```bash
 cd spa && npm run dev      # serve the SPA on http://localhost:8000

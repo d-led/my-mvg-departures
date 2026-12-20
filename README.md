@@ -10,7 +10,7 @@ by direction, and show a compact live board on a phone, tablet or wall display.
 ## Features
 
 - **Live departures**: grouped by direction, with configurable row limits
-- **Configuration editor**: search stops, edit directions and settings in the browser
+- **Configurator**: tree editor for routes, stops, direction filters and display settings, with drag-and-drop and keyboard reordering
 - **Providers**: MVG (Munich), VBB (Berlin/Brandenburg), BVG search and VRR (NRW)
 - **"Next to me"**: live geolocation or a fixed `?coord=lat,lon` position, split by platform and stand
 - **Shareable configs**: `?config=<url>`; every sample includes a **Next to me** page with a 250 m radius
@@ -56,7 +56,8 @@ Use the decimal pair Google Maps copies; Plus Codes are not parsed.
 
 ## Configuration
 
-The app reads four TOML tables:
+The app reads four TOML tables (older server configs' top-level `[[stops]]`
+are read as the route at `/`):
 
 - `[display]` — global defaults inherited by every route
 - `[proxy]` — optional proxy URL for VRR / official BVG search
@@ -80,9 +81,9 @@ max_departures_per_stop = 4
 show_ungrouped = true
 ```
 
-The in-browser config editor edits this format directly and can clean up older
-configs. See [spa/README.md](spa/README.md) for filters, word replacements,
-`[proxy]`, `[[on_the_run]]` and the samples.
+The in-browser configurator and TOML editor edit this format directly and can
+clean up older configs. See [spa/README.md](spa/README.md) for filters, word
+replacements, `[proxy]`, `[[on_the_run]]` and the samples.
 
 ## Development
 
@@ -92,7 +93,7 @@ The web app lives in [`spa/`](spa/README.md):
 cd spa
 npm install
 npm run dev       # http://localhost:8000
-./scripts/test.sh # typecheck, svelte-check, lint, prettier, Vitest
+./scripts/test.sh # typecheck, svelte-check, lint, Prettier, Vitest
 ```
 
 With the dev server running, regenerate the README screenshots with
@@ -125,7 +126,8 @@ See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) for detailed contribution guide
 - [mvg](https://github.com/mondbaron/mvg) - MVG API library
 - [pyview](https://github.com/ogrodnek/pyview) - Python LiveView implementation
 - [DaisyUI](https://daisyui.com/) - Component library
-- [Heroicons](https://heroicons.com/) - MIT-licensed SVG icons used for connection status indicators
+- [Heroicons](https://heroicons.com/) - MIT-licensed SVG paths for the status indicators and agent-instructions icon
+- [Uxwing](https://uxwing.com/) - SVG icons for the configuration menu and settings controls
 
 ## Alternative
 
