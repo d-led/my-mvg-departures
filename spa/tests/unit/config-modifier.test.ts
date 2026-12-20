@@ -713,4 +713,74 @@ station_name = "Giesing"
       expect(result).not.toContain("api_provider");
     });
   });
+
+  describe("applyWizardConfig - serialization and empty configs", () => {
+    const stop = {
+      station_id: "de:09162:1110",
+      station_name: "Giesing",
+      max_departures_per_stop: 4,
+      max_departures_per_route: 2,
+      max_hours_in_advance: 3,
+      show_ungrouped: true,
+    };
+
+    it("builds the route at / from an empty file", () => {
+      const result = applyWizardConfig("", {
+        target: "main",
+        stops: [stop],
+      });
+
+      expect(result).toContain("[[routes]]");
+      expect(result).toContain('path = "/"');
+      expect(result).toContain('station_name = "Giesing"');
+    });
+
+    it("omits the optional stop fields the wizard left empty", () => {
+      const result = applyWizardConfig("", {
+        target: "main",
+        stops: [
+          {
+            ...stop,
+            custom_title: "",
+            api_provider: "",
+            direction_mappings: {},
+            platform_filter_routes: [],
+          },
+        ],
+      });
+
+      expect(result).not.toContain("ungrouped_title");
+      expect(result).not.toContain("api_provider");
+      expect(result).not.toContain("direction_mappings");
+      expect(result).not.toContain("platform_filter_routes");
+    });
+
+    it("keeps the shapes of the display values it rewrites", () => {
+      const existing = `[[routes]]
+path = "/"
+
+[routes.display]
+"title with spaces" = "Say \\"hi\\" \\\\ there"
+count = 4
+enabled = true
+tags = ["a", 1]
+word_replacements = { "weird key" = "value", pattern = "x", n = 2, flag = true, list = ["a", 3], nested = { deep = 1 } }
+`;
+
+      const result = applyWizardConfig(existing, {
+        target: "main",
+        stops: [stop],
+      });
+
+      expect(result).toContain(
+        '"title with spaces" = "Say \\"hi\\" \\\\ there"',
+      );
+      expect(result).toContain("count = 4");
+      expect(result).toContain("enabled = true");
+      expect(result).toContain('tags = ["a", 1]');
+      expect(result).toContain(
+        'word_replacements = { "weird key" = "value", pattern = "x", n = 2, flag = true, list = ["a", 3] }',
+      );
+    });
+  });
 });

@@ -107,6 +107,98 @@ describe("MvgStationRepository coordinates", () => {
   });
 });
 
+describe("MvgStationRepository nearby stations", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("maps the nearby stops with their distance", async () => {
+    const fetchMock = vi.fn<(url: string) => Promise<Response>>(async () =>
+      jsonResponse([
+        {
+          globalId: "de:09162:1",
+          name: "One",
+          latitude: 48.1,
+          longitude: 11.6,
+          distanceInMeters: 120,
+        },
+        {
+          globalId: "de:09162:2",
+          name: "Two",
+          latitude: 48.2,
+          longitude: 11.7,
+          distance: 250,
+        },
+        {
+          globalId: "de:09162:3",
+          name: "Three",
+          latitude: 48.3,
+          longitude: 11.8,
+        },
+        { globalId: "de:09162:4", name: "No position" },
+      ]),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const stations = await new MvgStationRepository().getNearbyStations(
+      48.1,
+      11.6,
+    );
+
+    const requested = new URL(fetchMock.mock.calls[0]![0]);
+    expect(requested.pathname).toBe("/api/bgw-pt/v3/stations/nearby");
+    expect(Object.fromEntries(requested.searchParams)).toEqual({
+      latitude: "48.1",
+      longitude: "11.6",
+    });
+    expect(stations).toEqual([
+      {
+        id: "de:09162:1",
+        name: "One",
+        latitude: 48.1,
+        longitude: 11.6,
+        distanceMeters: 120,
+      },
+      {
+        id: "de:09162:2",
+        name: "Two",
+        latitude: 48.2,
+        longitude: 11.7,
+        distanceMeters: 250,
+      },
+      {
+        id: "de:09162:3",
+        name: "Three",
+        latitude: 48.3,
+        longitude: 11.8,
+        distanceMeters: undefined,
+      },
+    ]);
+  });
+
+  it("returns nothing when the API answers with something other than a list", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({ message: "unexpected" })),
+    );
+
+    expect(
+      await new MvgStationRepository().getNearbyStations(48.1, 11.6),
+    ).toEqual([]);
+  });
+
+  it("reports a failing API", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({}, false)),
+    );
+
+    await expect(
+      new MvgStationRepository().getNearbyStations(48.1, 11.6),
+    ).rejects.toThrow("MVG API error: 404");
+  });
+});
+
 describe("MvgStationRepository search", () => {
   afterEach(() => {
     vi.unstubAllGlobals();

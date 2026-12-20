@@ -162,6 +162,79 @@ describe("VrrStationRepository", () => {
     ]);
   });
 
+  it("falls back to stopID and name, and drops incomplete assigned stops", async () => {
+    stubFetch({
+      stopFinder: {
+        itdOdvAssignedStops: [
+          { stopID: "11376", name: "Fallback Name", x: "7.19", y: "51.25" },
+          {
+            gid: "de:05124:1",
+            nameWithPlace: "With Place",
+            place: "Essen",
+            x: "7.1",
+            y: "51.4",
+          },
+          { gid: "de:05124:2", name: "No coordinates" },
+          { gid: "", stopID: "", name: "No id", x: "7", y: "51" },
+          { gid: "de:05124:3", x: "7", y: "51" },
+        ],
+      },
+    });
+
+    const stations = await new VrrStationRepository().searchStations(
+      "de:05124:11376",
+    );
+
+    expect(stations).toEqual([
+      {
+        id: "11376",
+        name: "Fallback Name",
+        place: "",
+        latitude: 51.25,
+        longitude: 7.19,
+      },
+      {
+        id: "de:05124:1",
+        name: "With Place",
+        place: "Essen",
+        latitude: 51.4,
+        longitude: 7.1,
+      },
+    ]);
+  });
+
+  it("reports a nearby stop without distance as unknown distance", async () => {
+    stubFetch({
+      stopFinder: {
+        itdOdvAssignedStops: [
+          {
+            stopID: "11376",
+            name: "Fallback Name",
+            x: "7.19",
+            y: "51.25",
+          },
+          { gid: "de:05124:3", name: "Bad coords", x: "x", y: "y" },
+          { gid: "de:05124:4", x: "7", y: "51" },
+        ],
+      },
+    });
+
+    const stations = await new VrrStationRepository().getNearbyStations(
+      51.25,
+      7.19,
+    );
+
+    expect(stations).toEqual([
+      {
+        id: "11376",
+        name: "Fallback Name",
+        latitude: 51.25,
+        longitude: 7.19,
+        distanceMeters: undefined,
+      },
+    ]);
+  });
+
   it("does not ask the API for an empty query", async () => {
     const fetchMock = stubFetch({});
 

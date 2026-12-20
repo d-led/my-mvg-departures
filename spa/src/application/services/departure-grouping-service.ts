@@ -7,6 +7,7 @@ import {
   type WordReplacements,
 } from "../../utils/word-replacements.js";
 import { withoutExcludedTransportTypes } from "../../utils/transport-type-filter.js";
+import { fetchWindowFor } from "../../utils/fetch-window.js";
 
 export class DepartureGroupingService {
   constructor(private readonly departureRepository: DepartureRepository) {}
@@ -15,28 +16,9 @@ export class DepartureGroupingService {
     stopConfig: StopConfiguration,
     wordReplacements?: WordReplacements,
   ): Promise<GroupedDepartures[]> {
-    const configuredLimit = stopConfig.maxDeparturesFetch ?? 50;
-    const minLimitForDisplay =
-      (stopConfig.maxHoursInAdvance ?? 0) >= 1
-        ? Math.ceil(stopConfig.maxHoursInAdvance! * 30)
-        : 0;
-    const fetchLimit = Math.max(configuredLimit, minLimitForDisplay);
-
-    const configuredDuration = stopConfig.fetchMaxMinutesInAdvance ?? 120;
-    const minDurationForDisplay =
-      (stopConfig.maxHoursInAdvance ?? 0) >= 1
-        ? stopConfig.maxHoursInAdvance! * 60
-        : 0;
-    const durationMinutes = Math.max(configuredDuration, minDurationForDisplay);
-    const offsetMinutes = stopConfig.departureLeewayMinutes ?? 0;
-
     const departures = await this.departureRepository.getDepartures(
       stopConfig.stationId,
-      {
-        limit: fetchLimit,
-        offsetMinutes,
-        durationMinutes,
-      },
+      fetchWindowFor(stopConfig),
     );
 
     const fetchTime = new Date();

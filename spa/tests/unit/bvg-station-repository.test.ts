@@ -126,4 +126,58 @@ describe("BvgStationRepository", () => {
       new BvgStationRepository().searchStations("Alexanderplatz"),
     ).rejects.toThrow("BVG API error: 503 Service Unavailable");
   });
+
+  it("picks the stop whose id matches from the query results", async () => {
+    const otherId = "A=1@O=Other@L=900100002@";
+    const fetchMock = stubFetch([
+      {
+        name: "Other",
+        latitude: "52.5",
+        longitude: "13.4",
+        id: otherId,
+      },
+      {
+        name: ALEXANDERPLATZ.name,
+        latitude: "52.521918",
+        longitude: "13.413214",
+        id: ALEXANDERPLATZ_ID,
+      },
+    ]);
+
+    const station = await new BvgStationRepository().getStationByQuery(
+      "ignored",
+      "900100003",
+    );
+
+    expect(new URL(fetchMock.mock.calls[0]![0]).searchParams.get("input")).toBe(
+      "900100003",
+    );
+    expect(station).toEqual({ ...ALEXANDERPLATZ, place: "" });
+  });
+
+  it("takes the first stop when no id matches", async () => {
+    stubFetch([
+      {
+        name: ALEXANDERPLATZ.name,
+        latitude: "52.521918",
+        longitude: "13.413214",
+        id: ALEXANDERPLATZ_ID,
+      },
+    ]);
+
+    const station = await new BvgStationRepository().getStationByQuery(
+      "Alexanderplatz",
+      "missing",
+    );
+
+    expect(station).toEqual({ ...ALEXANDERPLATZ, place: "" });
+  });
+
+  it("reports no station when the search finds nothing", async () => {
+    stubFetch([]);
+
+    expect(
+      await new BvgStationRepository().getStationByQuery("Nowhere"),
+    ).toBeNull();
+  });
 });

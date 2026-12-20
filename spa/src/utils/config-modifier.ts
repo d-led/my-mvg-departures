@@ -233,6 +233,25 @@ function isOnTheRunPath(path: string): boolean {
   return path === "/on-the-run";
 }
 
+function presentText(value?: string): string | undefined {
+  return value != null && value !== "" ? String(value) : undefined;
+}
+
+function providerChoice(provider?: string): string | undefined {
+  const chosen = presentText(provider);
+  return chosen === "mvg" ? undefined : chosen;
+}
+
+function presentMappings(
+  value?: Record<string, string[]>,
+): Record<string, string[]> | undefined {
+  return value && Object.keys(value).length > 0 ? value : undefined;
+}
+
+function presentRoutes(value?: string[]): string[] | undefined {
+  return value && value.length > 0 ? value : undefined;
+}
+
 function mapWizardStop(stop: WizardStop): TomlStopData {
   const mapped: TomlStopData = {
     station_id: stop.station_id,
@@ -243,27 +262,24 @@ function mapWizardStop(stop: WizardStop): TomlStopData {
     show_ungrouped: stop.show_ungrouped,
   };
 
-  if (stop.custom_title != null && stop.custom_title !== "") {
-    mapped.ungrouped_title = String(stop.custom_title);
+  const title = presentText(stop.custom_title);
+  if (title !== undefined) {
+    mapped.ungrouped_title = title;
   }
 
-  if (
-    stop.api_provider != null &&
-    stop.api_provider !== "" &&
-    stop.api_provider !== "mvg"
-  ) {
-    mapped.api_provider = stop.api_provider;
+  const provider = providerChoice(stop.api_provider);
+  if (provider !== undefined) {
+    mapped.api_provider = provider;
   }
 
-  if (
-    stop.direction_mappings &&
-    Object.keys(stop.direction_mappings).length > 0
-  ) {
-    mapped.direction_mappings = stop.direction_mappings;
+  const mappings = presentMappings(stop.direction_mappings);
+  if (mappings !== undefined) {
+    mapped.direction_mappings = mappings;
   }
 
-  if (stop.platform_filter_routes && stop.platform_filter_routes.length > 0) {
-    mapped.platform_filter_routes = stop.platform_filter_routes;
+  const routes = presentRoutes(stop.platform_filter_routes);
+  if (routes !== undefined) {
+    mapped.platform_filter_routes = routes;
   }
 
   return mapped;

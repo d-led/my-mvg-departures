@@ -134,25 +134,34 @@ function toStationLocation(point: VrrStopFinderPoint): StationLocation | null {
   };
 }
 
-function toNearbyStation(stop: VrrAssignedStop): NearbyStation | null {
+function assignedIdentity(
+  stop: VrrAssignedStop,
+): { id: string; name: string } | null {
   const id = stop.gid || stop.stopID || "";
   const name = stop.nameWithPlace || stop.name || "";
+  return id !== "" && name !== "" ? { id, name } : null;
+}
+
+function assignedCoordinates(
+  stop: VrrAssignedStop,
+): { latitude: number; longitude: number } | null {
   const latitude = Number(stop.y);
   const longitude = Number(stop.x);
-  if (
-    id === "" ||
-    name === "" ||
-    !Number.isFinite(latitude) ||
-    !Number.isFinite(longitude)
-  ) {
+  return Number.isFinite(latitude) && Number.isFinite(longitude)
+    ? { latitude, longitude }
+    : null;
+}
+
+function toNearbyStation(stop: VrrAssignedStop): NearbyStation | null {
+  const identity = assignedIdentity(stop);
+  const coordinates = assignedCoordinates(stop);
+  if (!identity || !coordinates) {
     return null;
   }
   const distance = Number(stop.distance);
   return {
-    id,
-    name,
-    latitude,
-    longitude,
+    ...identity,
+    ...coordinates,
     distanceMeters: Number.isFinite(distance) ? distance : undefined,
   };
 }
@@ -160,17 +169,10 @@ function toNearbyStation(stop: VrrAssignedStop): NearbyStation | null {
 function toStationLocationFromAssigned(
   stop: VrrAssignedStop,
 ): StationLocation | null {
-  const id = stop.gid || stop.stopID || "";
-  const latitude = Number(stop.y);
-  const longitude = Number(stop.x);
-  const name = stop.nameWithPlace || stop.name || "";
-  if (
-    id === "" ||
-    name === "" ||
-    !Number.isFinite(latitude) ||
-    !Number.isFinite(longitude)
-  ) {
+  const identity = assignedIdentity(stop);
+  const coordinates = assignedCoordinates(stop);
+  if (!identity || !coordinates) {
     return null;
   }
-  return { id, name, place: stop.place ?? "", latitude, longitude };
+  return { ...identity, place: stop.place ?? "", ...coordinates };
 }

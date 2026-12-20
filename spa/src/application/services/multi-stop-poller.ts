@@ -15,6 +15,7 @@ import {
   type RetryPolicy,
 } from "../../utils/retry.js";
 import { DepartureGroupingService } from "./departure-grouping-service.js";
+import { fetchWindowFor } from "../../utils/fetch-window.js";
 import { generateHeaderColors } from "./header-color-service.js";
 import { LastKnownGroups } from "./last-known-groups.js";
 import { PollLoop } from "./poll-loop.js";
@@ -236,7 +237,7 @@ export class MultiStopPoller {
         this.progress.whileAwaiting(stopConfig.stationName, () =>
           this.departureRepository.getDepartures(
             stopConfig.stationId,
-            this.fetchOptionsFor(stopConfig),
+            fetchWindowFor(stopConfig),
           ),
         ),
       this.retryPolicy,
@@ -268,27 +269,4 @@ export class MultiStopPoller {
     );
   }
 
-  private fetchOptionsFor(stopConfig: StopConfiguration): {
-    limit: number;
-    offsetMinutes: number;
-    durationMinutes: number;
-  } {
-    const configuredLimit = stopConfig.maxDeparturesFetch ?? 50;
-    const minLimitForDisplay =
-      (stopConfig.maxHoursInAdvance ?? 0) >= 1
-        ? Math.ceil(stopConfig.maxHoursInAdvance! * 30)
-        : 0;
-
-    const configuredDuration = stopConfig.fetchMaxMinutesInAdvance ?? 120;
-    const minDurationForDisplay =
-      (stopConfig.maxHoursInAdvance ?? 0) >= 1
-        ? stopConfig.maxHoursInAdvance! * 60
-        : 0;
-
-    return {
-      limit: Math.max(configuredLimit, minLimitForDisplay),
-      offsetMinutes: stopConfig.departureLeewayMinutes ?? 0,
-      durationMinutes: Math.max(configuredDuration, minDurationForDisplay),
-    };
-  }
 }
