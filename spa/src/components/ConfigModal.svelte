@@ -1276,7 +1276,7 @@
         >
           <span
             class="method-icon method-icon-large"
-            style="--method-icon: url('assets/scrub-cloth-cleaning-icon.svg')"
+            style="--method-icon: url('assets/broom-cleaning-icon.svg')"
             aria-hidden="true"
           ></span>
         </button>
@@ -1534,7 +1534,7 @@
                 title="Tweak numeric and display values"
                 aria-label="Tweak display values"
               >
-                <img src="assets/settings-line-icon.svg" alt="" class="icon" />
+                <img src="assets/form-icon.svg" alt="" class="icon" />
               </button>
               <button
                 class="icon-button"
@@ -1839,14 +1839,14 @@
     border-bottom: 2px solid transparent;
     cursor: pointer;
     font-weight: 500;
-    color: #6b7280;
+    color: #111827;
     transition: all 0.2s;
     margin-bottom: -2px;
     flex-shrink: 0;
   }
 
   .method-button:hover {
-    color: #111827;
+    background-color: #f3f4f6;
   }
 
   .method-button:focus-visible {
@@ -2032,20 +2032,18 @@
   }
 
   .method-button-active {
-    color: #087bc4;
     border-bottom-color: #087bc4;
   }
 
   :global([data-theme="dark"]) .method-button {
-    color: #9ca3af;
-  }
-
-  :global([data-theme="dark"]) .method-button:hover {
     color: #f9fafb;
   }
 
+  :global([data-theme="dark"]) .method-button:hover {
+    background-color: #1f2937;
+  }
+
   :global([data-theme="dark"]) .method-button-active {
-    color: #60a5fa;
     border-bottom-color: #60a5fa;
   }
 

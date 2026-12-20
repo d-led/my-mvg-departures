@@ -27,7 +27,7 @@ The dialog has a row of modes that scrolls sideways on a phone. **TOML Config** 
 - **Remove stops or routes** (× icon) - tick direction headings on the current
   route to drop them, or tick whole routes to delete them, then review and
   confirm.
-- **Clean up configuration** (scrub-cloth icon) - prepare the rewrite for configs
+- **Clean up configuration** (broom icon) - prepare the rewrite for configs
   written for the server version, then review it: **Apply clean-up** or
   **Cancel clean-up**.
 - **Configurator** (settings icon) - the tree editor: **Defaults for every page**
@@ -127,9 +127,9 @@ A config written for the server keeps loading:
 - `departures_per_page`, `page_rotation_seconds`, `pagination_enabled` and
   `banner_color` are not rendered by the SPA.
 
-To get rid of them, open the config dialog and press the scrub-cloth **Clean up**
-icon (accessible name **Clean up configuration**): it prepares the rewrite, keeps
-your comments, and says what it would remove. Nothing changes until you press
+To get rid of them, open the config dialog and press the broom **Clean up** icon
+(accessible name **Clean up configuration**): it prepares the rewrite, keeps your
+comments, and says what it would remove. Nothing changes until you press
 **Apply clean-up** — **Cancel clean-up** leaves the text as it was, and nothing
 is saved either way until you press **Save**.
 
