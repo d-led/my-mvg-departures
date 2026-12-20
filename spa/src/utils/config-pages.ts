@@ -451,6 +451,69 @@ export function moveConfigPage(toml: string, from: number, to: number): string {
   );
 }
 
+/**
+ * The stops of one page in a new order; a stop's direction headings travel
+ * with it, and the lines between the stops stay where they are.
+ */
+export function moveConfigStop(
+  toml: string,
+  pageIndex: number,
+  from: number,
+  to: number,
+): string {
+  const lines = toml.split("\n");
+  const blocks = routeBlocks(lines);
+  if (!isPageIndex(blocks, pageIndex)) {
+    return toml;
+  }
+
+  const sections = stopSections(blocks[pageIndex]);
+  if (
+    !isStopIndex(sections, from) ||
+    !isStopIndex(sections, to) ||
+    from === to
+  ) {
+    return toml;
+  }
+
+  const ranges = sections.map((section) => ({
+    startLine: leadInStart(lines, section.stop.headerLine),
+    endLine: tableLinesEnd(lines, section.mappings ?? section.stop),
+  }));
+  const stopLines = ranges.map((range) =>
+    lines.slice(range.startLine, range.endLine),
+  );
+
+  const order = sections.map((_, index) => index);
+  const [moved] = order.splice(from, 1);
+  order.splice(to, 0, moved);
+
+  const gaps = ranges
+    .slice(0, -1)
+    .map((range, index) =>
+      lines.slice(range.endLine, ranges[index + 1].startLine),
+    );
+
+  const rebuilt: string[] = [];
+  order.forEach((sectionIndex, slot) => {
+    rebuilt.push(...stopLines[sectionIndex]);
+    if (slot < gaps.length) {
+      rebuilt.push(...gaps[slot]);
+    }
+  });
+
+  return rerender(
+    lines,
+    ranges[0].startLine,
+    ranges[ranges.length - 1].endLine,
+    rebuilt,
+  );
+}
+
+function isStopIndex(sections: StopSection[], index: number): boolean {
+  return Number.isInteger(index) && index >= 0 && index < sections.length;
+}
+
 /** The file without the page at `index`; the other pages are untouched. */
 export function removeConfigPage(toml: string, index: number): string {
   const lines = toml.split("\n");

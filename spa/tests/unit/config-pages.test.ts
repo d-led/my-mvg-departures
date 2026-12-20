@@ -6,6 +6,7 @@ import {
   displayFieldGroups,
   draftOfSettings,
   moveConfigPage,
+  moveConfigStop,
   readConfigPages,
   readDisplaySettings,
   removeConfigPage,
@@ -185,6 +186,39 @@ describe("removeConfigPage", () => {
 
   it("leaves the config alone for a page that is not there", () => {
     expect(removeConfigPage(TWO_PAGES, 5)).toBe(TWO_PAGES);
+  });
+});
+
+describe("moveConfigStop", () => {
+  it("puts the second stop of a page first and keeps the rest of the file", () => {
+    const moved = moveConfigStop(TWO_PAGES, 0, 1, 0);
+    const pages = readConfigPages(moved);
+
+    expect(pages[0].stops.map((stop) => stop.name)).toEqual([
+      "Karlsplatz",
+      "Giesing",
+    ]);
+    expect(pages[1].stops.map((stop) => stop.name)).toEqual(["Hauptbahnhof"]);
+    expect(moved.startsWith("# The pages of the phone")).toBe(true);
+    expect(moved).toContain("[[on_the_run]]");
+  });
+
+  it("takes a stop's direction headings with it", () => {
+    const moved = moveConfigStop(WITH_DIRECTIONS, 0, 0, 1);
+    const [first, second] = readConfigPages(moved)[0].stops;
+
+    expect(first.name).toBe("Karlsplatz");
+    expect(second.name).toBe("Giesing");
+    expect(second.directions).toEqual([
+      { direction: "->City", patterns: ["U2 Messestadt", "19 Pasing"] },
+      { direction: "->Norden", patterns: ["U3 Moosach", "U6 Fröttmaning"] },
+    ]);
+  });
+
+  it("leaves the config alone for stops that are not there", () => {
+    expect(moveConfigStop(TWO_PAGES, 0, 0, 7)).toBe(TWO_PAGES);
+    expect(moveConfigStop(TWO_PAGES, 0, 0, 0)).toBe(TWO_PAGES);
+    expect(moveConfigStop(TWO_PAGES, 5, 0, 1)).toBe(TWO_PAGES);
   });
 });
 
