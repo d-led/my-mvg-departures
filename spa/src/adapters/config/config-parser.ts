@@ -221,18 +221,8 @@ export class ConfigParser {
     }
 
     return {
-      radiusMeters: entry.radius_meters ?? 50,
-      maxDeparturesPerStop: entry.max_departures_per_stop ?? 8,
-      maxDeparturesPerRoute: entry.max_departures_per_route ?? 2,
-      updateLocationIntervalSeconds:
-        entry.refresh_interval_seconds ??
-        entry.update_location_interval_seconds ??
-        20,
-      updateLocationOnEveryPoll: entry.update_location_on_every_poll ?? true,
-      // No list means the position chooses the regional API.
-      useAdapters: entry.use_adapters ?? ["auto"],
-      usePreciseLocation: entry.use_precise_location ?? true,
-      smartSubStops: entry.smart_sub_stops ?? false,
+      ...onTheRunWindow(entry),
+      ...onTheRunPreferences(entry),
       excludeTransportTypes: entry.exclude_transport_types,
       randomHeaderColors: entry.random_header_colors,
     };
@@ -291,4 +281,28 @@ function parseWordReplacements(
     }
   }
   return Object.keys(replacements).length > 0 ? replacements : undefined;
+}
+
+/** The nearby board's size and timing, with the defaults the SPA ships. */
+function onTheRunWindow(entry: TomlOnTheRunData) {
+  return {
+    radiusMeters: entry.radius_meters ?? 50,
+    maxDeparturesPerStop: entry.max_departures_per_stop ?? 8,
+    maxDeparturesPerRoute: entry.max_departures_per_route ?? 2,
+    updateLocationIntervalSeconds:
+      entry.refresh_interval_seconds ??
+      entry.update_location_interval_seconds ??
+      20,
+  };
+}
+
+/** How the nearby board finds its stops and refreshes them. */
+function onTheRunPreferences(entry: TomlOnTheRunData) {
+  return {
+    updateLocationOnEveryPoll: entry.update_location_on_every_poll ?? true,
+    // No list means the position chooses the regional API.
+    useAdapters: entry.use_adapters ?? ["auto"],
+    usePreciseLocation: entry.use_precise_location ?? true,
+    smartSubStops: entry.smart_sub_stops ?? false,
+  };
 }

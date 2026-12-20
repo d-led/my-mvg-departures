@@ -180,134 +180,203 @@ export class ConfigDocument {
     if (selections.size === 0) {
       return this;
     }
-
-    const deletionsByStop = new Map<string, StopDeletion>();
-    for (const candidate of candidates) {
-      if (!selections.has(candidate.id)) {
-        continue;
-      }
-      const stopKey = `${candidate.stopId}::${candidate.stopName}`;
-      if (!deletionsByStop.has(stopKey)) {
-        deletionsByStop.set(stopKey, {
-          directions: new Set(),
-          removeUngrouped: false,
-        });
-      }
-      const entry = deletionsByStop.get(stopKey)!;
-      if (candidate.kind === "direction" && candidate.directionName) {
-        entry.directions.add(candidate.directionName);
-      }
-      if (candidate.kind === "ungrouped") {
-        entry.removeUngrouped = true;
-      }
-    }
-
-    const currentPath = normalizePath(routePath);
-    const lines = this.toml.split("\n");
-    const output: string[] = [];
-    let currentRoutePathInBlock: string | null = null;
-    let insideRouteBlock = false;
-    let currentStopLines: string[] | null = null;
-    let currentStopIsRouteStop = false;
-
-    const flushStop = () => {
-      if (!currentStopLines) {
-        return;
-      }
-
-      const block = currentStopLines.join("\n");
-      const stopId = extractStationIdFromBlock(block);
-      const stopName = extractStationNameFromBlock(block);
-      const stopKey = stopId && stopName ? `${stopId}::${stopName}` : null;
-      const isDefaultRoute = currentPath === "/";
-      const shouldModify =
-        stopKey &&
-        deletionsByStop.has(stopKey) &&
-        ((currentStopIsRouteStop && currentRoutePathInBlock === currentPath) ||
-          (!currentStopIsRouteStop && isDefaultRoute));
-
-      if (!shouldModify) {
-        output.push(block);
-        currentStopLines = null;
-        currentStopIsRouteStop = false;
-        return;
-      }
-
-      const deletion = deletionsByStop.get(stopKey!);
-      if (!deletion) {
-        output.push(block);
-        currentStopLines = null;
-        currentStopIsRouteStop = false;
-        return;
-      }
-
-      const modified = applyStopDeletions(block, deletion);
-      if (modified.keep) {
-        output.push(modified.block);
-      }
-
-      currentStopLines = null;
-      currentStopIsRouteStop = false;
-    };
-
-    for (const line of lines) {
-      if (line.startsWith("[[routes]]")) {
-        flushStop();
-        insideRouteBlock = true;
-        currentRoutePathInBlock = null;
-        output.push(line);
-        continue;
-      }
-
-      if (line.startsWith("path =") && insideRouteBlock) {
-        const match = line.match(/path\s*=\s*"([^"]+)"/);
-        if (match) {
-          currentRoutePathInBlock = match[1];
-        }
-        output.push(line);
-        continue;
-      }
-
-      if (line.startsWith("[[routes.stops]]") || line.startsWith("[[stops]]")) {
-        flushStop();
-        currentStopLines = [line];
-        currentStopIsRouteStop = line.startsWith("[[routes.stops]]");
-        continue;
-      }
-
-      if (
-        currentStopLines &&
-        (line.startsWith("[[") ||
-          (line.startsWith("[") &&
-            !line.startsWith("[stops.direction_mappings]") &&
-            !line.startsWith("[routes.stops.direction_mappings]")))
-      ) {
-        flushStop();
-        output.push(line);
-        continue;
-      }
-
-      if (currentStopLines) {
-        currentStopLines.push(line);
-        continue;
-      }
-
-      if (
-        line.startsWith("[") &&
-        !line.startsWith("[routes") &&
-        !line.startsWith("[[routes")
-      ) {
-        insideRouteBlock = false;
-        currentRoutePathInBlock = null;
-      }
-
-      output.push(line);
-    }
-
-    flushStop();
-
+    const output = removeHeadingsFromLines(
+      this.toml.split("\n"),
+      normalizePath(routePath),
+      deletionsByStop(candidates, selections),
+    );
     return this.verified(output.join("\n").trim());
   }
+}
+
+interface LineState {
+  output: string[];
+  routePath: string | null;
+  insideRoute: boolean;
+  stopLines: string[] | null;
+  stopIsRouteStop: boolean;
+}
+
+type LineKind = "route" | "path" | "stop" | "boundary" | "stop-line" | "other";
+
+function lineKind(line: string, state: LineState): LineKind {
+  if (line.startsWith("[[routes]]")) {
+    return "route";
+  }
+  if (line.startsWith("path =") && state.insideRoute) {
+    return "path";
+  }
+  if (line.startsWith("[[routes.stops]]") || line.startsWith("[[stops]]")) {
+    return "stop";
+  }
+  if (state.stopLines && isTableBoundary(line)) {
+    return "boundary";
+  }
+  if (state.stopLines) {
+    return "stop-line";
+  }
+  return "other";
+}
+
+function isTableBoundary(line: string): boolean {
+  if (line.startsWith("[[")) {
+    return true;
+  }
+  if (!line.startsWith("[")) {
+    return false;
+  }
+  return (
+    !line.startsWith("[stops.direction_mappings]") &&
+    !line.startsWith("[routes.stops.direction_mappings]")
+  );
+}
+
+function leavesRoute(line: string): boolean {
+  return (
+    line.startsWith("[") &&
+    !line.startsWith("[routes") &&
+    !line.startsWith("[[routes")
+  );
+}
+
+function absorbLine(
+  state: LineState,
+  line: string,
+  currentPath: string,
+  deletions: Map<string, StopDeletion>,
+): void {
+  const kind = lineKind(line, state);
+  if (kind === "route") {
+    flushStop(state, currentPath, deletions);
+    state.insideRoute = true;
+    state.routePath = null;
+    state.output.push(line);
+    return;
+  }
+  if (kind === "path") {
+    rememberRoutePath(state, line);
+    state.output.push(line);
+    return;
+  }
+  if (kind === "stop") {
+    flushStop(state, currentPath, deletions);
+    state.stopLines = [line];
+    state.stopIsRouteStop = line.startsWith("[[routes.stops]]");
+    return;
+  }
+  if (kind === "boundary") {
+    flushStop(state, currentPath, deletions);
+    state.output.push(line);
+    return;
+  }
+  if (kind === "stop-line") {
+    state.stopLines!.push(line);
+    return;
+  }
+  if (leavesRoute(line)) {
+    state.insideRoute = false;
+    state.routePath = null;
+  }
+  state.output.push(line);
+}
+
+function rememberRoutePath(state: LineState, line: string): void {
+  const match = line.match(/path\s*=\s*"([^"]+)"/);
+  if (match) {
+    state.routePath = match[1];
+  }
+}
+
+function flushStop(
+  state: LineState,
+  currentPath: string,
+  deletions: Map<string, StopDeletion>,
+): void {
+  if (!state.stopLines) {
+    return;
+  }
+  const block = state.stopLines.join("\n");
+  const deletion = stopDeletionFor(block, state, currentPath, deletions);
+  if (!deletion) {
+    state.output.push(block);
+  } else {
+    const modified = applyStopDeletions(block, deletion);
+    if (modified.keep) {
+      state.output.push(modified.block);
+    }
+  }
+  state.stopLines = null;
+  state.stopIsRouteStop = false;
+}
+
+function stopDeletionFor(
+  block: string,
+  state: LineState,
+  currentPath: string,
+  deletions: Map<string, StopDeletion>,
+): StopDeletion | null {
+  const key = stopKeyFromBlock(block);
+  if (!key) {
+    return null;
+  }
+  const deletion = deletions.get(key);
+  if (!deletion) {
+    return null;
+  }
+  const inTarget = state.stopIsRouteStop
+    ? state.routePath === currentPath
+    : currentPath === "/";
+  return inTarget ? deletion : null;
+}
+
+function stopKeyFromBlock(block: string): string | null {
+  const stopId = extractStationIdFromBlock(block);
+  const stopName = extractStationNameFromBlock(block);
+  return stopId && stopName ? `${stopId}::${stopName}` : null;
+}
+
+function deletionsByStop(
+  candidates: DeleteCandidate[],
+  selections: Set<string>,
+): Map<string, StopDeletion> {
+  const byStop = new Map<string, StopDeletion>();
+  for (const candidate of candidates) {
+    if (!selections.has(candidate.id)) {
+      continue;
+    }
+    const stopKey = `${candidate.stopId}::${candidate.stopName}`;
+    const entry = byStop.get(stopKey) ?? {
+      directions: new Set<string>(),
+      removeUngrouped: false,
+    };
+    if (candidate.kind === "direction" && candidate.directionName) {
+      entry.directions.add(candidate.directionName);
+    }
+    if (candidate.kind === "ungrouped") {
+      entry.removeUngrouped = true;
+    }
+    byStop.set(stopKey, entry);
+  }
+  return byStop;
+}
+
+function removeHeadingsFromLines(
+  lines: string[],
+  currentPath: string,
+  deletions: Map<string, StopDeletion>,
+): string[] {
+  const state: LineState = {
+    output: [],
+    routePath: null,
+    insideRoute: false,
+    stopLines: null,
+    stopIsRouteStop: false,
+  };
+  for (const line of lines) {
+    absorbLine(state, line, currentPath, deletions);
+  }
+  flushStop(state, currentPath, deletions);
+  return state.output;
 }
 
 function extractStationIdFromBlock(block: string): string | null {
@@ -320,90 +389,106 @@ function extractStationNameFromBlock(block: string): string | null {
   return match ? match[1] : null;
 }
 
+function isDirectionHeader(line: string): boolean {
+  return (
+    line.startsWith("[stops.direction_mappings]") ||
+    line.startsWith("[routes.stops.direction_mappings]")
+  );
+}
+
+function splitDirectionBlock(lines: string[]): {
+  before: string[];
+  header: string | null;
+  mappingLines: string[];
+} {
+  const headerAt = lines.findIndex(isDirectionHeader);
+  if (headerAt === -1) {
+    return { before: lines, header: null, mappingLines: [] };
+  }
+  return {
+    before: lines.slice(0, headerAt),
+    header: lines[headerAt],
+    mappingLines: lines.slice(headerAt + 1),
+  };
+}
+
+function bracketDepth(value: string): number {
+  let depth = 0;
+  for (const ch of value) {
+    if (ch === "[") {
+      depth += 1;
+    }
+    if (ch === "]") {
+      depth -= 1;
+    }
+  }
+  return depth;
+}
+
+function isCommentOrBlank(trimmed: string): boolean {
+  return trimmed.startsWith("#") || trimmed === "";
+}
+
+function keptDirectionLines(
+  lines: string[],
+  deletion: StopDeletion,
+): { lines: string[]; hasMappingLines: boolean } {
+  const kept: string[] = [];
+  let skipDepth = 0;
+  let hasMappingLines = false;
+  for (const line of lines) {
+    if (skipDepth > 0) {
+      skipDepth = Math.max(0, skipDepth + bracketDepth(line));
+      continue;
+    }
+    if (isCommentOrBlank(line.trim())) {
+      kept.push(line);
+      continue;
+    }
+    const match = line.match(/^"([^"]+)"\s*=/);
+    if (match && deletion.directions.has(match[1])) {
+      skipDepth = Math.max(0, bracketDepth(line));
+      continue;
+    }
+    kept.push(line);
+    hasMappingLines = true;
+  }
+  return { lines: kept, hasMappingLines };
+}
+
+function stripUngrouped(lines: string[], deletion: StopDeletion): string[] {
+  if (!deletion.removeUngrouped) {
+    return lines;
+  }
+  return lines.flatMap((line) => {
+    if (line.startsWith("show_ungrouped")) {
+      return ["show_ungrouped = false"];
+    }
+    return line.startsWith("ungrouped_title") ? [] : [line];
+  });
+}
+
+function keepsStop(cleaned: string[], hasDirections: boolean): boolean {
+  const showUngrouped =
+    cleaned
+      .find((line) => line.startsWith("show_ungrouped"))
+      ?.includes("true") ?? false;
+  return showUngrouped || hasDirections;
+}
+
 function applyStopDeletions(
   block: string,
   deletion: StopDeletion,
 ): { keep: boolean; block: string } {
-  const lines = block.split("\n");
-  const cleaned: string[] = [];
-  let directionHeader: string | null = null;
-  const directionLines: string[] = [];
-  let inDirectionMappings = false;
-  let hasMappingLines = false;
-  let skipDeletedArrayDepth = 0;
-  const countBrackets = (value: string): number => {
-    let depth = 0;
-    for (const ch of value) {
-      if (ch === "[") depth += 1;
-      if (ch === "]") depth -= 1;
-    }
-    return depth;
-  };
-
-  for (const line of lines) {
-    if (
-      line.startsWith("[stops.direction_mappings]") ||
-      line.startsWith("[routes.stops.direction_mappings]")
-    ) {
-      inDirectionMappings = true;
-      directionHeader = line;
-      continue;
-    }
-
-    if (inDirectionMappings) {
-      if (skipDeletedArrayDepth > 0) {
-        skipDeletedArrayDepth += countBrackets(line);
-        if (skipDeletedArrayDepth <= 0) {
-          skipDeletedArrayDepth = 0;
-        }
-        continue;
-      }
-
-      const trimmed = line.trim();
-      if (trimmed.startsWith("#") || trimmed === "") {
-        directionLines.push(line);
-        continue;
-      }
-      const match = line.match(/^"([^"]+)"\s*=/);
-      if (match && deletion.directions.has(match[1])) {
-        const depth = countBrackets(line);
-        if (depth > 0) {
-          skipDeletedArrayDepth = depth;
-        }
-        continue;
-      }
-      directionLines.push(line);
-      hasMappingLines = true;
-      continue;
-    }
-
-    if (deletion.removeUngrouped) {
-      if (line.startsWith("show_ungrouped")) {
-        cleaned.push("show_ungrouped = false");
-        continue;
-      }
-      if (line.startsWith("ungrouped_title")) {
-        continue;
-      }
-    }
-
-    cleaned.push(line);
-  }
-
-  if (directionHeader && directionLines.length > 0) {
-    cleaned.push(directionHeader);
-    cleaned.push(...directionLines);
-  }
-
-  const showUngroupedMatch = cleaned.find((line) =>
-    line.startsWith("show_ungrouped"),
+  const { before, header, mappingLines } = splitDirectionBlock(
+    block.split("\n"),
   );
-  const showUngrouped = showUngroupedMatch?.includes("true") ?? false;
-  const hasDirections = hasMappingLines;
-
-  if (!showUngrouped && !hasDirections) {
-    return { keep: false, block: "" };
+  const kept = keptDirectionLines(mappingLines, deletion);
+  const cleaned = stripUngrouped(before, deletion);
+  if (header && kept.lines.length > 0) {
+    cleaned.push(header, ...kept.lines);
   }
-
-  return { keep: true, block: cleaned.join("\n") };
+  return keepsStop(cleaned, kept.hasMappingLines)
+    ? { keep: true, block: cleaned.join("\n") }
+    : { keep: false, block: "" };
 }

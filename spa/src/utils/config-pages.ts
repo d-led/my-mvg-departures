@@ -575,6 +575,78 @@ function isPageIndex(blocks: RouteBlock[], index: number): boolean {
  * The page with the settings from its form. Keys that already say what the form
  * says are left untouched, so applying an unchanged form changes nothing.
  */
+function tableRange(
+  start: number,
+  lines: string[],
+  table: TomlTable,
+): { header: number; end: number } {
+  return {
+    header: table.headerLine - start,
+    end: Math.min(table.endLine - start, lines.length),
+  };
+}
+
+function editStops(
+  blockLines: string[],
+  start: number,
+  sections: StopSection[],
+  current: ConfigPage,
+  edit: ConfigPageEdit,
+): string[] {
+  let lines = blockLines;
+  // Bottom-up: an insert or a removal then never moves a range still to be used.
+  for (let stopIndex = sections.length - 1; stopIndex >= 0; stopIndex -= 1) {
+    const wanted = edit.stops[stopIndex];
+    if (!wanted) {
+      continue;
+    }
+    lines = applyStopEdit(
+      lines,
+      start,
+      sections[stopIndex],
+      current.stops[stopIndex],
+      wanted,
+    );
+  }
+  return lines;
+}
+
+/** A title that only repeats the path is what a page without a title shows. */
+function pageTitle(edit: ConfigPageEdit): string | null {
+  const titleText = edit.title.trim();
+  return titleText === "" || titleText === edit.path.trim()
+    ? null
+    : tomlString(titleText);
+}
+
+function applyRouteTitle(
+  blockLines: string[],
+  start: number,
+  display: TomlTable,
+  title: string | null,
+): string[] {
+  const range = tableRange(start, blockLines, display);
+  const titleWasAll = !hasKeys(blockLines, range, "title");
+  const lines = setKey(blockLines, range, "title", title);
+  if (title !== null || !titleWasAll) {
+    return lines;
+  }
+  // The removed line moved everything below it, so find the next table anew.
+  const end = nextSubTableLine(lines, range.header);
+  return [...lines.slice(0, range.header), ...lines.slice(end)];
+}
+
+function addRouteTitle(blockLines: string[], title: string): string[] {
+  const insertAt = firstSubTableLine(blockLines);
+  return [
+    ...blockLines.slice(0, insertAt),
+    "[routes.display]",
+    `title = ${title}`,
+    "",
+    ...blockLines.slice(insertAt),
+  ];
+}
+
 export function updateConfigPage(
   toml: string,
   index: number,
@@ -588,72 +660,31 @@ export function updateConfigPage(
 
   const block = blocks[index];
   const start = block.startLine;
-  const current = readPage(lines, block);
   let blockLines = lines.slice(start, block.endLine);
-
-  /** A table's place in the block, as it is after the edits made so far. */
-  const rangeOf = (table: TomlTable) => ({
-    header: table.headerLine - start,
-    end: Math.min(table.endLine - start, blockLines.length),
-  });
-
-  // Bottom-up: an insert or a removal then never moves a range still to be used.
-  const sections = stopSections(block);
-  for (let stopIndex = sections.length - 1; stopIndex >= 0; stopIndex -= 1) {
-    const wanted = edit.stops[stopIndex];
-    if (!wanted) {
-      continue;
-    }
-    blockLines = applyStopEdit(
-      blockLines,
-      start,
-      sections[stopIndex],
-      current.stops[stopIndex],
-      wanted,
-    );
-  }
-
-  // A title that only repeats the path is what a page without a title shows, so
-  // applying the form must not write one.
-  const titleText = edit.title.trim();
-  const title =
-    titleText === "" || titleText === edit.path.trim()
-      ? null
-      : tomlString(titleText);
+  blockLines = editStops(
+    blockLines,
+    start,
+    stopSections(block),
+    readPage(lines, block),
+    edit,
+  );
+  const title = pageTitle(edit);
   const display = block.tables.find((table) =>
     belongsTo(table.name, "routes.display"),
   );
   if (display) {
-    const range = rangeOf(display);
-    const titleWasAll = !hasKeys(blockLines, range, "title");
-    blockLines = setKey(blockLines, range, "title", title);
-
-    if (title === null && titleWasAll) {
-      // The removed line moved everything below it, so find the next table anew.
-      const end = nextSubTableLine(blockLines, range.header);
-      blockLines = [
-        ...blockLines.slice(0, range.header),
-        ...blockLines.slice(end),
-      ];
-    }
+    blockLines = applyRouteTitle(blockLines, start, display, title);
   }
 
   blockLines = setKey(
     blockLines,
-    rangeOf(block.tables[0]),
+    tableRange(start, blockLines, block.tables[0]),
     "path",
     tomlString(edit.path),
   );
 
   if (!display && title !== null) {
-    const insertAt = firstSubTableLine(blockLines);
-    blockLines = [
-      ...blockLines.slice(0, insertAt),
-      "[routes.display]",
-      `title = ${title}`,
-      "",
-      ...blockLines.slice(insertAt),
-    ];
+    blockLines = addRouteTitle(blockLines, title);
   }
 
   const original = lines.slice(start, block.endLine);
@@ -687,6 +718,115 @@ const STOP_COUNTS = [
  * One stop of a block with the edit applied. Every range is looked up again
  * after each write, because a write may add or remove lines above the next one.
  */
+function applyDirections(
+  lines: string[],
+  start: number,
+  section: StopSection,
+  known: ConfigPageStop,
+  edit: ConfigPageStopEdit,
+): string[] {
+  if (
+    edit.directions === undefined ||
+    sameDirections(known.directions, edit.directions)
+  ) {
+    return lines;
+  }
+  const asked = cleanDirections(edit.directions);
+  const mappings = section.mappings;
+  if (mappings) {
+    const header = mappings.headerLine - start;
+    const end = Math.min(mappings.endLine - start, lines.length);
+    const replacement =
+      asked.length === 0
+        ? []
+        : patchDirectionTable(lines.slice(header, end), asked);
+    return replaceRange(lines, header, end, replacement);
+  }
+  if (asked.length === 0) {
+    return lines;
+  }
+  const at = section.stop.endLine - start;
+  return [
+    ...lines.slice(0, at),
+    ...directionTableLines(asked),
+    ...lines.slice(at),
+  ];
+}
+
+function setStopLabel(
+  lines: string[],
+  rangeOfStop: () => { header: number; end: number },
+  known: ConfigPageStop,
+  edit: ConfigPageStopEdit,
+): string[] {
+  const label = edit.label.trim();
+  if (label === known.label) {
+    return lines;
+  }
+  return setKey(
+    lines,
+    rangeOfStop(),
+    "ungrouped_title",
+    label === "" ? null : tomlString(label),
+  );
+}
+
+function setStopName(
+  lines: string[],
+  rangeOfStop: () => { header: number; end: number },
+  known: ConfigPageStop,
+  edit: ConfigPageStopEdit,
+): string[] {
+  if (edit.name === undefined) {
+    return lines;
+  }
+  const name = edit.name.trim();
+  // An empty name would read back as "unnamed stop", so it is not written.
+  if (name === "" || name === known.name) {
+    return lines;
+  }
+  return setKey(lines, rangeOfStop(), "station_name", tomlString(name));
+}
+
+function setStopUngrouped(
+  lines: string[],
+  rangeOfStop: () => { header: number; end: number },
+  known: ConfigPageStop,
+  edit: ConfigPageStopEdit,
+): string[] {
+  if (edit.showUngrouped === known.showUngrouped) {
+    return lines;
+  }
+  return setKey(
+    lines,
+    rangeOfStop(),
+    "show_ungrouped",
+    String(edit.showUngrouped),
+  );
+}
+
+function setStopCounts(
+  lines: string[],
+  rangeOfStop: () => { header: number; end: number },
+  known: ConfigPageStop,
+  edit: ConfigPageStopEdit,
+): string[] {
+  let next = lines;
+  for (const count of STOP_COUNTS) {
+    const wanted = count.wanted(edit);
+    if (wanted === undefined || wanted === count.known(known)) {
+      continue;
+    }
+    next = setKey(
+      next,
+      rangeOfStop(),
+      count.key,
+      wanted === null ? null : String(wanted),
+    );
+  }
+  return next;
+}
+
 function applyStopEdit(
   blockLines: string[],
   start: number,
@@ -695,80 +835,13 @@ function applyStopEdit(
   edit: ConfigPageStopEdit,
 ): string[] {
   let lines = blockLines;
-  const rangeOfStop = () => ({
-    header: section.stop.headerLine - start,
-    end: Math.min(section.stop.endLine - start, lines.length),
-  });
+  const rangeOfStop = () => tableRange(start, lines, section.stop);
 
-  if (
-    edit.directions !== undefined &&
-    !sameDirections(known.directions, edit.directions)
-  ) {
-    const asked = cleanDirections(edit.directions);
-    const mappings = section.mappings;
-    if (mappings) {
-      const header = mappings.headerLine - start;
-      const end = Math.min(mappings.endLine - start, lines.length);
-      lines = replaceRange(
-        lines,
-        header,
-        end,
-        asked.length === 0
-          ? []
-          : patchDirectionTable(lines.slice(header, end), asked),
-      );
-    } else if (asked.length > 0) {
-      const at = section.stop.endLine - start;
-      lines = [
-        ...lines.slice(0, at),
-        ...directionTableLines(asked),
-        ...lines.slice(at),
-      ];
-    }
-  }
-
-  if (edit.label.trim() !== known.label) {
-    lines = setKey(
-      lines,
-      rangeOfStop(),
-      "ungrouped_title",
-      edit.label.trim() === "" ? null : tomlString(edit.label.trim()),
-    );
-  }
-  if (edit.name !== undefined && edit.name.trim() !== known.name) {
-    // An empty name would read back as "unnamed stop", so it is not written.
-    if (edit.name.trim() !== "") {
-      lines = setKey(
-        lines,
-        rangeOfStop(),
-        "station_name",
-        tomlString(edit.name.trim()),
-      );
-    }
-  }
-  if (edit.showUngrouped !== known.showUngrouped) {
-    lines = setKey(
-      lines,
-      rangeOfStop(),
-      "show_ungrouped",
-      String(edit.showUngrouped),
-    );
-  }
-
-  for (const count of STOP_COUNTS) {
-    const wanted = count.wanted(edit);
-    if (wanted === undefined || wanted === count.known(known)) {
-      continue;
-    }
-    lines = setKey(
-      lines,
-      rangeOfStop(),
-      count.key,
-      wanted === null ? null : String(wanted),
-    );
-  }
-
-  return lines;
+  lines = applyDirections(lines, start, section, known, edit);
+  lines = setStopLabel(lines, rangeOfStop, known, edit);
+  lines = setStopName(lines, rangeOfStop, known, edit);
+  lines = setStopUngrouped(lines, rangeOfStop, known, edit);
+  return setStopCounts(lines, rangeOfStop, known, edit);
 }
 
 /** One stop of a page with the settings from its form. */
@@ -1113,14 +1186,11 @@ export function readDisplaySettings(
  * value removes the setting, a setting that already says what `values` says is
  * left alone, and a scope that had no display table gets one only if needed.
  */
-export function updateDisplaySettings(
-  toml: string,
-  scope: DisplayScope,
+function displayEdits(
+  current: DisplaySettings,
   values: DisplaySettings,
-): string {
-  const current = readDisplaySettings(toml, scope);
+): Map<string, string | null> {
   const edits = new Map<string, string | null>();
-
   for (const field of DISPLAY_FIELDS) {
     if (!(field.key in values)) {
       continue;
@@ -1136,7 +1206,34 @@ export function updateDisplaySettings(
       edits.set(field.key, settingLiteral(wanted));
     }
   }
+  return edits;
+}
 
+function setDisplayKey(
+  toml: string,
+  scope: DisplayScope,
+  key: string,
+  value: string | null,
+): string {
+  const lines = toml.split("\n");
+  const table = displayTable(lines, scope);
+  if (!table) {
+    return toml;
+  }
+  return setKey(
+    lines,
+    { header: table.headerLine, end: table.endLine },
+    key,
+    value,
+  ).join("\n");
+}
+
+export function updateDisplaySettings(
+  toml: string,
+  scope: DisplayScope,
+  values: DisplaySettings,
+): string {
+  const edits = displayEdits(readDisplaySettings(toml, scope), values);
   if (edits.size === 0) {
     return toml;
   }
@@ -1148,17 +1245,7 @@ export function updateDisplaySettings(
 
   let result = toml;
   for (const [key, value] of edits) {
-    const lines = result.split("\n");
-    const table = displayTable(lines, scope);
-    if (!table) {
-      return result;
-    }
-    result = setKey(
-      lines,
-      { header: table.headerLine, end: table.endLine },
-      key,
-      value,
-    ).join("\n");
+    result = setDisplayKey(result, scope, key, value);
   }
 
   return dropEmptyDisplayTable(result, scope);

@@ -131,6 +131,157 @@ show_ungrouped = true
     ]);
   });
 
+  it("keeps the document unchanged when nothing is ticked", () => {
+    const document = ConfigDocument.parse(SAMPLE);
+
+    expect(document.removeRouteHeadings("/", [], new Set()).toml).toBe(
+      document.toml,
+    );
+  });
+
+  it("removes the ungrouped rows but keeps a stop that has directions", () => {
+    const toml = `[[routes]]
+path = "/"
+
+[[routes.stops]]
+station_id = "1"
+station_name = "Home"
+show_ungrouped = true
+ungrouped_title = "Other"
+[routes.stops.direction_mappings]
+"->A" = ["A", "B"]
+`;
+    const candidates = [
+      {
+        id: "1::ungrouped",
+        stopId: "1",
+        stopName: "Home",
+        kind: "ungrouped" as const,
+        label: "Home ungrouped",
+      },
+    ];
+
+    const edited = ConfigDocument.parse(toml).removeRouteHeadings(
+      "/",
+      candidates,
+      new Set(["1::ungrouped"]),
+    );
+
+    const stop = new ConfigParser().parseToml(edited.toml).routes[0].stops[0];
+    expect(stop.showUngrouped).toBe(false);
+    expect(edited.toml).not.toContain("ungrouped_title");
+    expect(edited.toml).toContain('"->A" = ["A", "B"]');
+  });
+
+  it("drops a stop that only had the removed ungrouped rows", () => {
+    const toml = `[[routes]]
+path = "/"
+
+[[routes.stops]]
+station_id = "1"
+station_name = "Home"
+show_ungrouped = true
+
+[[routes.stops]]
+station_id = "2"
+station_name = "Work"
+show_ungrouped = true
+`;
+    const candidates = [
+      {
+        id: "1::ungrouped",
+        stopId: "1",
+        stopName: "Home",
+        kind: "ungrouped" as const,
+        label: "Home ungrouped",
+      },
+    ];
+
+    const edited = ConfigDocument.parse(toml).removeRouteHeadings(
+      "/",
+      candidates,
+      new Set(["1::ungrouped"]),
+    );
+
+    const stops = new ConfigParser().parseToml(edited.toml).routes[0].stops;
+    expect(stops.map((stop) => stop.stationName)).toEqual(["Work"]);
+  });
+
+  it("drops a multi-line direction array with its heading", () => {
+    const toml = `[[routes]]
+path = "/"
+
+[[routes.stops]]
+station_id = "1"
+station_name = "Home"
+[routes.stops.direction_mappings]
+# kept comment
+"->A" = [
+  "A1",
+  "A2",
+]
+"->B" = ["B"]
+`;
+    const candidates = [
+      {
+        id: "1::direction::->A",
+        stopId: "1",
+        stopName: "Home",
+        kind: "direction" as const,
+        directionName: "->A",
+        label: "Home → A",
+      },
+    ];
+
+    const edited = ConfigDocument.parse(toml).removeRouteHeadings(
+      "/",
+      candidates,
+      new Set(["1::direction::->A"]),
+    );
+
+    const stop = new ConfigParser().parseToml(edited.toml).routes[0].stops[0];
+    expect(stop.directionMappings).toEqual({ "->B": ["B"] });
+    expect(edited.toml).toContain("# kept comment");
+  });
+
+  it("leaves the stops of another route alone", () => {
+    const toml = `[[routes]]
+path = "/"
+
+[[routes.stops]]
+station_id = "1"
+station_name = "Home"
+show_ungrouped = true
+
+[[routes]]
+path = "/work"
+
+[[routes.stops]]
+station_id = "1"
+station_name = "Home"
+show_ungrouped = true
+`;
+    const candidates = [
+      {
+        id: "1::ungrouped",
+        stopId: "1",
+        stopName: "Home",
+        kind: "ungrouped" as const,
+        label: "Home ungrouped",
+      },
+    ];
+
+    const edited = ConfigDocument.parse(toml).removeRouteHeadings(
+      "/work",
+      candidates,
+      new Set(["1::ungrouped"]),
+    );
+
+    const pages = readConfigPages(edited.toml);
+    expect(pages[0].stops[0].showUngrouped).toBe(true);
+    expect(pages[1].stops).toEqual([]);
+  });
+
   it("adds a page and keeps a display edit valid", () => {
     const added = ConfigDocument.parse(SAMPLE).addPage({
       path: "/new",
