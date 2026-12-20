@@ -160,7 +160,7 @@ Cypress.Commands.add("openConfigurator", () => {
       cy.get(".config-button").click();
     }
   });
-  cy.get(".config-method-selector").contains("button", "Configurator").click();
+  cy.get('.config-method-selector button[aria-label="Configurator"]').click();
   cy.get(".cfg").should("exist");
 });
 
@@ -467,7 +467,9 @@ Cypress.Commands.add("closeTweaks", () => {
 
 /** The clean-up: a command, never a side effect of looking at a screen. */
 Cypress.Commands.add("cleanUpConfig", () => {
-  cy.get(".config-method-selector").contains("button", "Clean up").click();
+  cy.get(
+    '.config-method-selector button[aria-label="Clean up configuration"]',
+  ).click();
 });
 
 /** The configurator's own offer to turn a server-format file into routes. */
@@ -498,12 +500,14 @@ Cypress.Commands.add("nextToMeForm", () => cy.get(".page-row-form"));
 
 /** The dialog's other screens: the wizard and the Remove view. */
 Cypress.Commands.add("openWizard", () => {
-  cy.get(".config-method-selector").contains("button", "Add Stops (wizard)").click();
+  cy.get('.config-method-selector button[aria-label="Add stops (wizard)"]').click();
   cy.get(".wizard-content").should("be.visible");
 });
 
 Cypress.Commands.add("openRemove", () => {
-  cy.get(".config-method-selector").contains("button", "Remove").click();
+  cy.get(
+    '.config-method-selector button[aria-label="Remove stops or routes"]',
+  ).click();
 });
 
 Cypress.Commands.add("headerDeletionItems", () => cy.get(".delete-stops-list .delete-item"));

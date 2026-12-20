@@ -1235,31 +1235,65 @@
         >
           TOML Config
         </button>
-        <button class="method-button" onclick={openWizard}>
-          Add Stops (wizard)
+        <button
+          type="button"
+          class="method-button"
+          aria-label="Add stops (wizard)"
+          title="Add stops (wizard)"
+          onclick={openWizard}
+        >
+          <span class="method-icon-pair" aria-hidden="true">
+            <span
+              class="method-icon"
+              style="--method-icon: url('assets/plus-icon.svg')"
+            ></span>
+            <span
+              class="method-icon"
+              style="--method-icon: url('assets/magic-icon.svg')"
+            ></span>
+          </span>
         </button>
         <button
+          type="button"
           class="method-button"
-          onclick={startRemoveFlow}
+          aria-label="Remove stops or routes"
           title="Remove stops from the current route or whole routes"
+          onclick={startRemoveFlow}
         >
-          Remove
+          <span
+            class="method-icon"
+            style="--method-icon: url('assets/math-multiplication-icon.svg')"
+            aria-hidden="true"
+          ></span>
         </button>
         <button
+          type="button"
           class="method-button"
-          onclick={startCleanup}
-          disabled={!configText.trim() || isSaving || isLoadingExample}
+          aria-label="Clean up configuration"
           title="Reformat the config and remove the sections the SPA never reads"
+          disabled={!configText.trim() || isSaving || isLoadingExample}
+          onclick={startCleanup}
         >
-          Clean up
+          <span
+            class="method-icon"
+            style="--method-icon: url('assets/scrub-cloth-cleaning-icon.svg')"
+            aria-hidden="true"
+          ></span>
         </button>
         <button
+          type="button"
           class={{ "method-button": true, "method-button-active": view === "pages" }}
           role="tab"
+          aria-label="Configurator"
+          title="Configurator"
           aria-selected={view === "pages"}
           onclick={() => (view = "pages")}
         >
-          Configurator
+          <span
+            class="method-icon"
+            style="--method-icon: url('assets/settings-line-icon.svg')"
+            aria-hidden="true"
+          ></span>
         </button>
       </div>
       <div class="modal-body">
@@ -1793,7 +1827,13 @@
   }
 
   .method-button {
-    padding: 0.75rem 1rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
     background: none;
     border: none;
     border-bottom: 2px solid transparent;
@@ -1809,9 +1849,32 @@
     color: #111827;
   }
 
+  .method-button:focus-visible {
+    outline: 2px solid #087bc4;
+    outline-offset: 2px;
+    border-radius: 0.25rem;
+  }
+
   .method-button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+  }
+
+  .method-icon-pair {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+  }
+
+  /* The icon is a mask, so its colour follows the button in both themes. */
+  .method-icon {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 1.35rem;
+    height: 1.35rem;
+    background-color: currentColor;
+    -webkit-mask: var(--method-icon) center / contain no-repeat;
+    mask: var(--method-icon) center / contain no-repeat;
   }
 
   .delete-route-label {
@@ -1979,6 +2042,10 @@
   :global([data-theme="dark"]) .method-button-active {
     color: #60a5fa;
     border-bottom-color: #60a5fa;
+  }
+
+  :global([data-theme="dark"]) .method-button:focus-visible {
+    outline-color: #60a5fa;
   }
 
   /* Lock body scroll when fullscreen editor is open (prevents scroll bleed on mobile) - CSS only via :has() */

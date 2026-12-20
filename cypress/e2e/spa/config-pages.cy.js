@@ -179,7 +179,9 @@ describe("SPA configurator", () => {
     cy.openConfigButton();
     cy.tomlEditor().should("contain.value", "[[routes]]");
     cy.configTabs().then(($tabs) => {
-      const labels = [...$tabs].map((tab) => tab.textContent.trim());
+      const labels = [...$tabs].map(
+        (tab) => tab.getAttribute("aria-label") ?? tab.textContent.trim(),
+      );
 
       expect(labels[labels.length - 1]).to.equal("Configurator");
     });
