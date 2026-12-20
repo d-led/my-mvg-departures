@@ -11,6 +11,8 @@ const instructions = readFileSync(
   join(spaDir, "static/agent-instructions.md"),
   "utf8",
 );
+/** The prose with markdown line wrapping collapsed, for phrase assertions. */
+const prose = instructions.replace(/\s+/g, " ");
 
 /** The stop keys the SPA reads from `[[routes.stops]]`. */
 const STOP_KEYS = [
@@ -44,6 +46,39 @@ describe("the agent instructions served with the SPA", () => {
     expect(instructions).toContain("[display.word_replacements]");
     expect(instructions).toContain("[[on_the_run]]");
     expect(instructions).toContain("[proxy]");
+  });
+
+  it("tells an agent how to put a pre-configured page on an iOS or Android home screen", () => {
+    expect(instructions).toContain("home-screen icon");
+    expect(instructions).toContain("Add to Home Screen");
+    expect(instructions).toContain("Open as Web App");
+    expect(instructions).toContain("Add to home screen");
+    expect(instructions).toContain("Install app");
+    expect(instructions).toContain("Create shortcut");
+  });
+
+  it("explains that a home-screen icon keeps the pre-configured URL", () => {
+    expect(prose).toContain("exact URL");
+    expect(prose).toContain("keeps the query string and route fragment");
+    expect(prose).toContain("start_url");
+  });
+
+  it("hints at the two ways to produce a hosted configuration", () => {
+    expect(prose).toContain("GitHub gist");
+    expect(prose).toContain("Ask an AI");
+    expect(prose).toContain("Edit in the app");
+    expect(prose).toContain("verify the departures render");
+    expect(prose).toContain("pre-configure the app URL");
+  });
+
+  it("is self-contained for an agent that fetches it", () => {
+    expect(prose).toContain(
+      "https://d-led.github.io/my-mvg-departures/agent-instructions.md",
+    );
+    expect(prose).toContain(
+      "https://d-led.github.io/my-mvg-departures/?config=<gist-link>",
+    );
+    expect(prose).toContain("https://gist.github.com/<user>/<gist-id>");
   });
 
   it("documents every display setting the app reads", () => {

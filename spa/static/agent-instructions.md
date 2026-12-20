@@ -2,24 +2,39 @@
 
 You are configuring **my-mvg-departures**, a client-side departure-board SPA. It
 reads a TOML configuration from `localStorage` and calls public-transit APIs
-directly from the browser.
+directly from the browser. A configuration is per person: it lives in the
+browser (or in a link you share), never on a server.
 
 - App: <https://d-led.github.io/my-mvg-departures/>
+- This file: <https://d-led.github.io/my-mvg-departures/agent-instructions.md>
 - Samples: <https://github.com/d-led/my-mvg-departures/tree/main/spa/configs>
-- This file: served beside the app as `agent-instructions.md`
 
-## Give the app a configuration
+## How to configure and share a page
 
-Write the TOML using only the tables below, then load it in either way:
+Produce the TOML in one of two ways, publish it as a GitHub gist so it has a
+stable URL, then pre-configure the app URL with that gist link:
 
-1. **Share link** — append `?config=<absolute http(s) URL>` to the app URL. The
-   URL must serve the raw TOML, e.g.
-   `https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>.toml`.
-   `github.com/.../blob/...` and `gist.github.com/...` links are translated to
-   their raw URLs automatically.
-2. **Config dialog** — open the gear icon in the status bar, use the
-   **TOML Config** tab, paste the TOML (or a share link), and press **Save**.
-   Saving parses the TOML; a syntax error keeps the dialog open with the message.
+1. **Ask an AI** — give it this file and a description of the stop or journey.
+   It writes the TOML below and publishes it as a GitHub gist (one `.toml` file;
+   secret or public both work). Open the app with the gist link:
+   `https://d-led.github.io/my-mvg-departures/?config=<gist-link>`.
+2. **Edit in the app** — open the app, use the config dialog (gear icon in the
+   status bar) to build the page (the Configurator and **Add Stops (wizard)**
+   write the TOML for you, or edit the TOML directly), press **Save**, and
+   verify the departures render. Copy the resulting TOML into a new GitHub gist,
+   then open the app with that gist link in `?config=`.
+
+`?config=` accepts an absolute http(s) URL serving raw TOML. A
+`https://gist.github.com/<user>/<gist-id>` link (or its `Raw` URL) works
+directly: gist and `github.com/.../blob/...` links are translated to raw URLs
+automatically, and `raw.githubusercontent.com/...` is used as given. Opening the
+link fetches the TOML and stores it in `localStorage`, so edits to the gist are
+picked up on the next page load.
+
+You can also load a configuration in the app's config dialog: open the gear
+icon in the status bar, paste the TOML (or a share link) into the TOML editor,
+and press **Save**. Saving parses the TOML; a syntax error keeps the dialog open
+with the message.
 
 Useful URL parameters:
 
@@ -37,6 +52,31 @@ server-only tables (`[api]`, `[inky]`, `[server]`, ...) or the unused kiosk keys
 `departures_per_page`, `page_rotation_seconds`, `pagination_enabled`,
 `banner_color`. Top-level `[[stops]]` still load as the route at `/` for older
 configs, but new configs must use `[[routes]]` + `[[routes.stops]]`.
+
+## Add the pre-configured page as a home-screen icon (iOS / Android)
+
+The SPA ships no web app manifest and no service worker, so a home-screen icon
+saves the exact URL that was open in the browser: it keeps the query string and
+route fragment (`?config=`, `&coord=`, `#on-the-run`, `#/work`). Adding the
+icon is a user action on the phone, so give the pre-configured link and these
+steps:
+
+1. Open the pre-configured link in the phone's browser (for example
+   `https://d-led.github.io/my-mvg-departures/?config=<gist-link>&coord=48.110861,11.595247#on-the-run`).
+2. **iPhone / iPad (Safari):** tap **Share** → **Add to Home Screen**. On
+   iOS 26 the **Open as Web App** toggle is on by default and opens the icon
+   without Safari's address bar; turn it off to open it as a normal Safari tab.
+   On iOS 18 and older a site without a manifest opens in a normal Safari tab.
+   Name the icon after the stop and tap **Add**.
+3. **Android (Chrome):** tap the menu (⋮) → **Add to home screen**, then pick
+   **Install app** (standalone window, no address bar) or **Create shortcut**
+   (a plain shortcut that opens the Chrome tab). Name it and confirm.
+
+The icon is the page's favicon (there is no `apple-touch-icon`). Because the URL
+is saved verbatim, one icon opens one stop or route; add another icon for a
+second stop or for the Next to me page. Never add a `manifest.json` with a fixed
+`start_url`: both platforms would then discard the query string and hash and
+launch that `start_url` instead of the pre-configured page.
 
 ## Minimal configuration
 
