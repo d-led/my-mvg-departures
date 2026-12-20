@@ -48,72 +48,22 @@ export class MvgDepartureRepository implements DepartureRepository {
   }
 
   private parseDeparture(result: MvgApiDeparture): Departure {
-    // Match Python version exactly:
-    // time = datetime.fromtimestamp(result["realtimeDepartureTime"] / 1000, tz=UTC)
-    // Python always uses realtimeDepartureTime (no fallback)
-    // Handle undefined case: if realtimeDepartureTime is missing, fall back to plannedDepartureTime
+    // Match Python version exactly: realtimeDepartureTime is required.
     if (result.realtimeDepartureTime === undefined) {
       throw new Error("realtimeDepartureTime is required but was undefined");
     }
-    const time = new Date(result.realtimeDepartureTime);
-    // planned_time = datetime.fromtimestamp(result["plannedDepartureTime"] / 1000, tz=UTC)
-    const plannedTime = new Date(result.plannedDepartureTime);
-    // delay_seconds = result.get("delayInMinutes", 0) * 60 if result.get("delayInMinutes") else 0
-    // Match Python: if delayInMinutes exists, convert to seconds, otherwise None (not 0)
     const delaySeconds =
       result.delayInMinutes != null ? result.delayInMinutes * 60 : null;
-
-    const transportTypeEnum = result.transportType ?? "";
-    const lineName = result.label ?? "";
-
-    // Infer transport type from line name if misclassified
-    // Regional trains (RB, RE, etc.) are sometimes returned as BUS by MVG API
-    let inferredTransportType = transportTypeEnum;
-    if (transportTypeEnum === "BUS" || transportTypeEnum === "REGIONAL_BUS") {
-      const lineUpper = lineName.toUpperCase();
-      if (lineUpper.match(/^(RB|RE|IC|ICE|EC)\s*\d+/)) {
-        // This is a train, not a bus
-        inferredTransportType = "BAHN";
-      }
-    }
-
-    const transportTypeMap: Record<string, string> = {
-      UBAHN: "U-Bahn",
-      SBAHN: "S-Bahn",
-      BUS: "Bus",
-      TRAM: "Tram",
-      BAHN: "Bahn",
-      REGIONAL_BUS: "Regionalbus",
-    };
-    const transportType =
-      transportTypeMap[inferredTransportType] ?? inferredTransportType;
-
-    const iconMap: Record<string, string> = {
-      UBAHN: "mdi:subway",
-      SBAHN: "mdi:subway-variant",
-      BUS: "mdi:bus",
-      TRAM: "mdi:tram",
-      BAHN: "mdi:train",
-      REGIONAL_BUS: "mdi:bus",
-    };
-    const icon = iconMap[inferredTransportType] ?? "";
-
-    // Match Python: platform = result.get("platform")
-    // Python model is int | None, but we store as string for display (Python converts to str when rendering)
-    const platform = result.platform != null ? String(result.platform) : null;
-    // Bus and tram departures have no platform: the station numbers their stands
-    // instead, which is what the MVG app prints as "Bus stand N".
-    const stopPosition =
-      result.stopPositionNumber != null
-        ? String(result.stopPositionNumber)
-        : null;
+    const { transportType, icon } = describeTransport(result);
 
     return createDeparture({
-      time,
-      plannedTime,
+      time: new Date(result.realtimeDepartureTime),
+      plannedTime: new Date(result.plannedDepartureTime),
       delaySeconds,
-      platform,
-      stopPosition,
+      platform: optionalText(result.platform),
+      // Bus and tram departures have no platform: the station numbers their stands
+      // instead, which is what the MVG app prints as "Bus stand N".
+      stopPosition: optionalText(result.stopPositionNumber),
       platformChanged: result.platformChanged ?? false,
       isRealtime: result.realtime ?? false,
       line: result.label ?? "",
@@ -125,6 +75,49 @@ export class MvgDepartureRepository implements DepartureRepository {
       stopPointGlobalId: result.stopPointGlobalId ?? null,
     });
   }
+}
+
+const TRANSPORT_TYPES: Record<string, string> = {
+  UBAHN: "U-Bahn",
+  SBAHN: "S-Bahn",
+  BUS: "Bus",
+  TRAM: "Tram",
+  BAHN: "Bahn",
+  REGIONAL_BUS: "Regionalbus",
+};
+
+const TRANSPORT_ICONS: Record<string, string> = {
+  UBAHN: "mdi:subway",
+  SBAHN: "mdi:subway-variant",
+  BUS: "mdi:bus",
+  TRAM: "mdi:tram",
+  BAHN: "mdi:train",
+  REGIONAL_BUS: "mdi:bus",
+};
+
+/** Regional trains are sometimes returned as BUS by the MVG API. */
+function inferTransportType(result: MvgApiDeparture): string {
+  const raw = result.transportType ?? "";
+  const isBus = raw === "BUS" || raw === "REGIONAL_BUS";
+  const line = (result.label ?? "").toUpperCase();
+  return isBus && /^(RB|RE|IC|ICE|EC)\s*\d+/.test(line) ? "BAHN" : raw;
+}
+
+function describeTransport(result: MvgApiDeparture): {
+  transportType: string;
+  icon: string;
+} {
+  const inferred = inferTransportType(result);
+  return {
+    transportType: TRANSPORT_TYPES[inferred] ?? inferred,
+    icon: TRANSPORT_ICONS[inferred] ?? "",
+  };
+}
+
+function optionalText(
+  value: string | number | null | undefined,
+): string | null {
+  return value != null ? String(value) : null;
 }
 
 /** Direct departure messages and incident infos, without duplicates. */

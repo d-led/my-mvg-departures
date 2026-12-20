@@ -17,7 +17,6 @@ import {
   readTomlTables,
   renderToml,
   tableLinesEnd,
-  tomlTableName,
   type TomlTable,
 } from "./toml-sections.js";
 
@@ -186,7 +185,7 @@ function moveLegacyStops(
   );
 
   if (defaultRoute) {
-    addInsertion(insertions, routeBodyEnd(lines, defaultRoute), moveLines);
+    addInsertion(insertions, tableLinesEnd(lines, defaultRoute), moveLines);
   } else {
     addInsertion(insertions, firstLegacyLine, [
       "[[routes]]",
@@ -250,24 +249,6 @@ function isDefaultRoute(lines: string[], table: TomlTable): boolean {
   const body = lines.slice(table.headerLine + 1, table.endLine);
   const pathLine = body.find((line) => /^\s*path\s*=/.test(line));
   return pathLine === undefined || /^\s*path\s*=\s*["']\/["']/.test(pathLine);
-}
-
-/** Where the default route's stops end: before the next table of the route. */
-function routeBodyEnd(lines: string[], route: TomlTable): number {
-  for (let line = route.headerLine + 1; line < route.endLine; line += 1) {
-    if (tomlTableName(lines[line]) === undefined) {
-      continue;
-    }
-    let insertAt = line;
-    while (
-      insertAt > route.headerLine + 1 &&
-      lines[insertAt - 1].trim() === ""
-    ) {
-      insertAt -= 1;
-    }
-    return insertAt;
-  }
-  return tableLinesEnd(lines, route);
 }
 
 function addInsertion(

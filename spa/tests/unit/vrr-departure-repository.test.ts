@@ -207,6 +207,50 @@ describe("VrrDepartureRepository", () => {
     expect(departures[0]!.transportType).toBe("Regional");
   });
 
+  it("maps the remaining transport types and platform names", async () => {
+    stubFetch({
+      departureList: [
+        {
+          dateTime: vrrDateTime("2026", "12", "19", "17", "45"),
+          servingLine: { number: "U1", name: "U-Bahn", motType: "2" },
+          platformName: "Gleis 2",
+        },
+        {
+          dateTime: vrrDateTime("2026", "12", "19", "17", "46"),
+          servingLine: {
+            number: "Stadtbahn",
+            name: "Stadtbahn",
+            motType: "11",
+          },
+        },
+        {
+          dateTime: vrrDateTime("2026", "12", "19", "17", "47"),
+          servingLine: {
+            number: "RE 1",
+            name: "Zug",
+            trainType: "RE",
+            trainNum: "1",
+            hints: [{}, { content: " " }, { content: "Halt" }],
+          },
+        },
+      ],
+    });
+
+    const departures = await new VrrDepartureRepository().getDepartures(
+      STATION_ID,
+    );
+
+    expect(departures[0]).toMatchObject({
+      transportType: "U-Bahn",
+      platform: "Gleis 2",
+    });
+    expect(departures[1]).toMatchObject({ transportType: "Tram" });
+    expect(departures[2]).toMatchObject({
+      transportType: "Bahn",
+      messages: ["Halt"],
+    });
+  });
+
   it("reports a failing API so callers can retry and surface it", async () => {
     stubFetch({}, false, 500);
 

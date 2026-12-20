@@ -178,6 +178,59 @@ describe("VbbDepartureRepository", () => {
     expect(departure.platformChanged).toBe(false);
   });
 
+  it("falls back to the destination name and unknown products", async () => {
+    const when = new Date().toISOString();
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        departures: [
+          {
+            when,
+            plannedWhen: when,
+            line: { product: "ferry" },
+            destination: { name: "Wannsee" },
+            remarks: ["Plain reason", "Plain reason", ""],
+          },
+          {
+            when,
+            plannedWhen: when,
+            line: { name: "X1", product: "regionalExpress" },
+            direction: "Airport",
+            destination: { name: "Ignored" },
+            remarks: [{ type: "warning", summary: "From summary" }, {}],
+          },
+          {
+            when,
+            plannedWhen: when,
+            remarks: [null],
+          },
+          { line: { name: "U6" } },
+        ],
+      }),
+    });
+
+    const departures = await repository.getDepartures("900100003");
+
+    expect(departures).toHaveLength(3);
+    expect(departures[0]).toMatchObject({
+      line: "",
+      transportType: "Ferry",
+      destination: "Wannsee",
+      messages: ["Plain reason"],
+    });
+    expect(departures[1]).toMatchObject({
+      line: "X1",
+      transportType: "Regionalexpress",
+      destination: "Airport",
+      messages: ["From summary"],
+    });
+    expect(departures[2]).toMatchObject({
+      transportType: "",
+      destination: "",
+      messages: [],
+    });
+  });
+
   it("reads a Berlin bus stand as the stand number, not as a platform", async () => {
     const mockResponse = {
       departures: [

@@ -62,6 +62,44 @@ describe("MvgDepartureRepository", () => {
     );
   });
 
+  it("infers a train from a regional line the API labelled as a bus", async () => {
+    const time = Date.now() + 300000;
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [
+        {
+          realtimeDepartureTime: time,
+          plannedDepartureTime: time,
+          label: "RB 12",
+          destination: "Rosenheim",
+          transportType: "BUS",
+        },
+        {
+          realtimeDepartureTime: time,
+          plannedDepartureTime: time,
+          transportType: "FERRY",
+        },
+      ],
+    });
+
+    const [train, unknown] = await repository.getDepartures("de:09162:1110");
+
+    expect(train.transportType).toBe("Bahn");
+    expect(train.icon).toBe("mdi:train");
+    expect(train.line).toBe("RB 12");
+    expect(unknown.transportType).toBe("FERRY");
+    expect(unknown.icon).toBe("");
+    expect(unknown.line).toBe("");
+    expect(unknown.destination).toBe("");
+    expect(unknown.platform).toBeNull();
+    expect(unknown.stopPosition).toBeNull();
+    expect(unknown.delaySeconds).toBeNull();
+    expect(unknown.isRealtime).toBe(false);
+    expect(unknown.isCancelled).toBe(false);
+    expect(unknown.platformChanged).toBe(false);
+    expect(unknown.stopPointGlobalId).toBeNull();
+  });
+
   it("should parse delay correctly", async () => {
     const mockResponse = [
       {

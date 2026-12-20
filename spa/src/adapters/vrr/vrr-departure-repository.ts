@@ -81,28 +81,20 @@ export class VrrDepartureRepository implements DepartureRepository {
     }
 
     const line = item.servingLine ?? {};
-    const delayMinutes = Number(line.delay);
-    const hasDelay =
-      Number.isFinite(delayMinutes) && delayMinutes > 0 && delayMinutes < 9999;
-    const time = new Date(
-      plannedTime.getTime() + (hasDelay ? delayMinutes * 60_000 : 0),
-    );
-    const platform = (item.platform ?? item.platformName ?? "").trim();
+    const delaySeconds = delaySecondsOf(line);
+    const time = new Date(plannedTime.getTime() + (delaySeconds ?? 0) * 1000);
 
     return createDeparture({
       time,
       plannedTime,
-      delaySeconds: hasDelay ? delayMinutes * 60 : null,
-      platform: platform === "" ? null : platform,
-      isRealtime: line.realtime === "1" || hasDelay,
-      line: this.lineName(line),
+      delaySeconds,
+      platform: platformOf(item),
+      isRealtime: line.realtime === "1" || delaySeconds !== null,
+      line: lineName(line),
       destination: line.direction ?? "",
-      transportType: this.transportType(line),
+      transportType: transportTypeOf(line),
       isCancelled: item.realtimeStatus === "DEPARTURE_CANCELLED",
-      messages: asArray(line.hints)
-        .map((hint) => (typeof hint === "string" ? hint : hint?.content))
-        .map((content) => content?.trim() ?? "")
-        .filter((content) => content !== ""),
+      messages: hintMessages(line),
       stopPointGlobalId: null,
     });
   }
@@ -121,53 +113,97 @@ export class VrrDepartureRepository implements DepartureRepository {
     }
     return new Date(year, month - 1, day, hour, minute);
   }
-
-  /** EFA sometimes appends the train's descriptive name ("IC 2048 InterCity"). */
-  private lineName(line: VrrServingLine): string {
-    const number = (line.number ?? "").trim();
-    const trainType = (line.trainType ?? "").trim();
-    const trainNum = (line.trainNum ?? "").trim();
-    if (trainType !== "" && trainNum !== "") {
-      return `${trainType} ${trainNum}`;
-    }
-    const match = /^([A-Z]+)\s+(\d+)\b/.exec(number);
-    if (match && trainType !== "") {
-      return `${match[1]} ${match[2]}`;
-    }
-    return number !== "" ? number : (line.name ?? "").trim();
-  }
-
-  private transportType(line: VrrServingLine): string {
-    const name = (line.name ?? "").toLowerCase();
-    const trainType = (line.trainType ?? "").toUpperCase();
-    if (name === "bus" || name === "regionalbus" || line.motType === "5") {
-      return "Bus";
-    }
-    if (name === "s-bahn" || line.motType === "1") {
-      return "S-Bahn";
-    }
-    if (name === "u-bahn" || line.motType === "2") {
-      return "U-Bahn";
-    }
-    if (
-      name.includes("tram") ||
-      name.includes("stadtbahn") ||
-      name === "straßenbahn" ||
-      line.motType === "3" ||
-      line.motType === "4"
-    ) {
-      return "Tram";
-    }
-    if (name === "regionalzug" || name === "regional") {
-      return "Regional";
-    }
-    if (name === "zug") {
-      return /^(IC|ICE|EC|ECE|TGV|RJ|RJX)/.test(trainType) ? "Express" : "Bahn";
-    }
-    return "Bahn";
-  }
 }
 
 function pad2(value: number): string {
   return String(value).padStart(2, "0");
+}
+
+/** EFA sometimes appends the train's descriptive name ("IC 2048 InterCity"). */
+function lineName(line: VrrServingLine): string {
+  const number = (line.number ?? "").trim();
+  const trainType = (line.trainType ?? "").trim();
+  const trainNum = (line.trainNum ?? "").trim();
+  if (trainType !== "" && trainNum !== "") {
+    return `${trainType} ${trainNum}`;
+  }
+  return numberName(number, trainType) ?? (line.name ?? "").trim();
+}
+
+function numberName(number: string, trainType: string): string | null {
+  const match = /^([A-Z]+)\s+(\d+)\b/.exec(number);
+  if (match && trainType !== "") {
+    return `${match[1]} ${match[2]}`;
+  }
+  return number !== "" ? number : null;
+}
+
+function delaySecondsOf(line: VrrServingLine): number | null {
+  const minutes = Number(line.delay);
+  const usable = Number.isFinite(minutes) && minutes > 0 && minutes < 9999;
+  return usable ? minutes * 60 : null;
+}
+
+function platformOf(item: VrrApiDeparture): string | null {
+  const platform = (item.platform ?? item.platformName ?? "").trim();
+  return platform === "" ? null : platform;
+}
+
+function hintMessages(line: VrrServingLine): string[] {
+  return asArray(line.hints)
+    .map((hint) => (typeof hint === "string" ? hint : hint?.content))
+    .map((content) => content?.trim() ?? "")
+    .filter((content) => content !== "");
+}
+
+function isBusLine(name: string, mot: string): boolean {
+  return name === "bus" || name === "regionalbus" || mot === "5";
+}
+
+function isSbahnLine(name: string, mot: string): boolean {
+  return name === "s-bahn" || mot === "1";
+}
+
+function isUbahnLine(name: string, mot: string): boolean {
+  return name === "u-bahn" || mot === "2";
+}
+
+function isTramLine(name: string, mot: string): boolean {
+  return (
+    name.includes("tram") ||
+    name.includes("stadtbahn") ||
+    name === "straßenbahn" ||
+    mot === "3" ||
+    mot === "4"
+  );
+}
+
+function isRegionalLine(name: string): boolean {
+  return name === "regionalzug" || name === "regional";
+}
+
+function isExpressTrain(trainType: string): boolean {
+  return /^(IC|ICE|EC|ECE|TGV|RJ|RJX)/.test(trainType);
+}
+
+function transportTypeOf(line: VrrServingLine): string {
+  const name = (line.name ?? "").toLowerCase();
+  const mot = line.motType ?? "";
+  const rules: Array<[boolean, string]> = [
+    [isBusLine(name, mot), "Bus"],
+    [isSbahnLine(name, mot), "S-Bahn"],
+    [isUbahnLine(name, mot), "U-Bahn"],
+    [isTramLine(name, mot), "Tram"],
+    [isRegionalLine(name), "Regional"],
+  ];
+  for (const [matches, type] of rules) {
+    if (matches) {
+      return type;
+    }
+  }
+  if (name === "zug") {
+    const trainType = (line.trainType ?? "").toUpperCase();
+    return isExpressTrain(trainType) ? "Express" : "Bahn";
+  }
+  return "Bahn";
 }

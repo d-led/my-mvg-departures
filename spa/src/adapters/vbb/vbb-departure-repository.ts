@@ -4,7 +4,11 @@ import { createDeparture } from "../../domain/models/departure.js";
 import { fetchWithTimeout } from "../../utils/http.js";
 import { splitPlatform } from "../../utils/platform-split.js";
 import { VBB_API_BASE } from "../provider-endpoints.js";
-import type { VbbApiDeparture, VbbApiResponse } from "./vbb-api-types.js";
+import type {
+  VbbApiDeparture,
+  VbbApiRemark,
+  VbbApiResponse,
+} from "./vbb-api-types.js";
 
 export class VbbDepartureRepository implements DepartureRepository {
   private readonly baseUrl = VBB_API_BASE;
@@ -152,27 +156,13 @@ export class VbbDepartureRepository implements DepartureRepository {
   }
 
   private extractMessages(depData: VbbApiDeparture): string[] {
-    const remarks = depData.remarks ?? [];
     const messages = new Set<string>();
-
-    for (const remark of remarks) {
-      if (typeof remark === "string") {
-        const text = cleanRemarkText(remark);
-        if (text !== "") {
-          messages.add(text);
-        }
-        continue;
-      }
-      // Static line features (bicycle conveyance, ...) are not disruptions.
-      if (!remark || remark.type === "hint") {
-        continue;
-      }
-      const text = cleanRemarkText(remark.text ?? remark.summary ?? "");
+    for (const remark of depData.remarks ?? []) {
+      const text = cleanRemarkText(remarkText(remark));
       if (text !== "") {
         messages.add(text);
       }
     }
-
     return [...messages];
   }
 
@@ -186,23 +176,10 @@ export class VbbDepartureRepository implements DepartureRepository {
     const { when, plannedWhen } = timeData;
     const delaySeconds = this.calculateDelay(when, plannedWhen);
     const { lineName, transportType } = this.extractLineInfo(depData);
-    const destination = this.extractDestination(depData);
-    const messages = this.extractMessages(depData);
-
     const { platform, stopPosition } = splitPlatform(
       depData.platform ?? depData.plannedPlatform,
       transportType,
     );
-    const actualPlatform = depData.platform ?? depData.plannedPlatform;
-    const plannedPlatform = depData.plannedPlatform ?? depData.platform;
-    const platformChanged = Boolean(
-      actualPlatform &&
-      plannedPlatform &&
-      String(actualPlatform) !== String(plannedPlatform),
-    );
-    const isCancelled = depData.cancelled ?? false;
-    // Match Python: is_realtime = delay_seconds is not None or dep_data.get("realtime", False)
-    const isRealtime = delaySeconds !== null || (depData.realtime ?? false);
 
     return createDeparture({
       time: when,
@@ -210,14 +187,14 @@ export class VbbDepartureRepository implements DepartureRepository {
       delaySeconds,
       platform,
       stopPosition,
-      platformChanged,
-      isRealtime,
+      platformChanged: platformsDiffer(depData),
+      isRealtime: delaySeconds !== null || (depData.realtime ?? false),
       line: lineName,
-      destination,
+      destination: this.extractDestination(depData),
       transportType,
       icon: "", // VBB API doesn't provide icons (matches Python)
-      isCancelled,
-      messages,
+      isCancelled: depData.cancelled ?? false,
+      messages: this.extractMessages(depData),
       stopPointGlobalId: null, // VBB API doesn't provide this
     });
   }
@@ -243,6 +220,24 @@ export class VbbDepartureRepository implements DepartureRepository {
 }
 
 /** Remark text is for people: drop link markup and collapse the whitespace. */
+/** The text a remark carries; static line features are not disruptions. */
+function remarkText(remark: VbbApiRemark | string): string {
+  if (typeof remark === "string") {
+    return remark;
+  }
+  if (!remark || remark.type === "hint") {
+    return "";
+  }
+  return remark.text ?? remark.summary ?? "";
+}
+
+/** The stop's platform differs from the planned one. */
+function platformsDiffer(depData: VbbApiDeparture): boolean {
+  const actual = depData.platform ?? depData.plannedPlatform;
+  const planned = depData.plannedPlatform ?? depData.platform;
+  return Boolean(actual && planned && String(actual) !== String(planned));
+}
+
 function cleanRemarkText(text: string): string {
   return text
     .replace(/<a\b[^>]*>[\s\S]*?<\/a>/gi, " ")
