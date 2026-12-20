@@ -18,7 +18,9 @@ const isWatch = process.argv.includes("--watch");
 
 // Constants
 const DIST_DIR = "dist";
-const TEMP_DIR = ".svelte-temp";
+// Watch mode keeps its compiled Svelte files under .svelte-temp; a one-shot
+// production build must not remove that directory while the dev server serves it.
+const TEMP_DIR = isWatch ? ".svelte-temp" : join(DIST_DIR, ".svelte-temp");
 const STATIC_DIR = "static";
 
 // Helper function to ensure dist directory exists

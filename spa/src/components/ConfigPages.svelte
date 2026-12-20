@@ -100,6 +100,10 @@
   /** The reorder result read out once per move, not once per node. */
   let announcement = $state("");
 
+  /** Set after a row drag so its release does not also open or close the row. */
+  let suppressRowClick = false;
+  const DRAG_THRESHOLD_PX = 6;
+
   function announce(message: string) {
     announcement = "";
     requestAnimationFrame(() => {
@@ -129,8 +133,64 @@
       return;
     }
     event.preventDefault();
+    beginDrag(
+      event.pointerId ?? 0,
+      event.currentTarget as HTMLElement,
+      role,
+      from,
+      pageIndex,
+    );
+  }
+
+  /**
+   * A mouse can also start the drag on the row text; touch keeps its scroll
+   * gesture and uses the grip. A small movement first leaves a click a click.
+   */
+  function startRowDrag(
+    event: PointerEvent,
+    role: DragRole,
+    from: number,
+    pageIndex = -1,
+  ) {
+    if (event.button > 0 || event.pointerType === "touch") {
+      return;
+    }
     const pointerId = event.pointerId ?? 0;
     const handle = event.currentTarget as HTMLElement;
+    const startX = event.clientX;
+    const startY = event.clientY;
+
+    const stopWaiting = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stopWaiting);
+      window.removeEventListener("pointercancel", stopWaiting);
+    };
+    const move = (moveEvent: PointerEvent) => {
+      if ((moveEvent.pointerId ?? 0) !== pointerId) {
+        return;
+      }
+      if (
+        Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) <
+        DRAG_THRESHOLD_PX
+      ) {
+        return;
+      }
+      stopWaiting();
+      beginDrag(pointerId, handle, role, from, pageIndex);
+    };
+
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stopWaiting);
+    window.addEventListener("pointercancel", stopWaiting);
+  }
+
+  function beginDrag(
+    pointerId: number,
+    handle: HTMLElement,
+    role: DragRole,
+    from: number,
+    pageIndex: number,
+  ) {
     try {
       handle.setPointerCapture?.(pointerId);
     } catch {
@@ -164,7 +224,14 @@
       }
       const ended = drag;
       drag = null;
-      if (!commit || ended === null || ended.from === ended.over) {
+      if (ended === null) {
+        return;
+      }
+      suppressRowClick = true;
+      setTimeout(() => {
+        suppressRowClick = false;
+      }, 0);
+      if (!commit || ended.from === ended.over) {
         return;
       }
       moveRow(ended.role, ended.pageIndex, ended.from, ended.over);
@@ -1025,6 +1092,7 @@
               type="button"
               class="grip"
               aria-label={`Reorder ${page.title}`}
+              title={`Drag to reorder ${page.title}`}
               onpointerdown={(event) =>
                 startDrag(event, "page", pageIndex)}
               onkeydown={(event) =>
@@ -1038,7 +1106,15 @@
               data-role="page"
               data-index={pageIndex}
               aria-expanded={openPage === pageIndex}
-              onclick={() => togglePage(pageIndex)}
+              onpointerdown={(event) =>
+                startRowDrag(event, "page", pageIndex)}
+              onclick={() => {
+                if (suppressRowClick) {
+                  suppressRowClick = false;
+                  return;
+                }
+                togglePage(pageIndex);
+              }}
             >
               {@render chevron(openPage === pageIndex)}
               <span class="row-text">
@@ -1157,6 +1233,7 @@
                     type="button"
                     class="grip"
                     aria-label={`Reorder ${stop.name}`}
+                    title={`Drag to reorder ${stop.name}`}
                     onpointerdown={(event) =>
                       startDrag(event, "stop", stopIndex, pageIndex)}
                     onkeydown={(event) =>
@@ -1169,7 +1246,15 @@
                     class="row-open"
                     data-role="stop"
                     aria-expanded={openStop === stopIndex}
-                    onclick={() => toggleStop(stopIndex, stop)}
+                    onpointerdown={(event) =>
+                      startRowDrag(event, "stop", stopIndex, pageIndex)}
+                    onclick={() => {
+                      if (suppressRowClick) {
+                        suppressRowClick = false;
+                        return;
+                      }
+                      toggleStop(stopIndex, stop);
+                    }}
                   >
                     {@render chevron(openStop === stopIndex)}
                     <span class="row-text">
