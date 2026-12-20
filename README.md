@@ -3,7 +3,7 @@
 A browser departure board for public transport. Configure stops, group departures
 by direction, and show a compact live board on a phone, tablet or wall display.
 
-**[Open the app](https://d-led.github.io/my-mvg-departures/)**
+**[Open the dashboard](https://d-led.github.io/my-mvg-departures/)**
 
 ![Giesing departures screenshot](./docs/img/giesing-mobile.png) ![Wuppertal Hauptbahnhof departures screenshot](./docs/img/wuppertal-hbf-mobile.png) ![Berliner Straße departures screenshot](./docs/img/berliner-strasse-mobile.png)
 
