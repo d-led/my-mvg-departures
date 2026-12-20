@@ -260,7 +260,7 @@ describe("configuration dialogs on a phone", () => {
   it("deletes a header of the current route", () => {
     cy.openConfigDialog(CONFIG_TOML);
 
-    cy.openHeaderDeletion();
+    cy.openRemove();
     cy.headerDeletionItems().first().click();
     cy.reviewDeletion();
     cy.confirmDeletion();
@@ -273,7 +273,7 @@ describe("configuration dialogs on a phone", () => {
   it("lists every route and deletes the one that is ticked", () => {
     cy.openConfigDialog(CONFIG_TOML);
 
-    cy.openRouteDeletion();
+    cy.openRemove();
     cy.routeDeletionItems().should("have.length", 2);
 
     cy.routeDeletionItems().contains("/work").click();
@@ -287,7 +287,7 @@ describe("configuration dialogs on a phone", () => {
   it("refuses to delete the last route of a config", () => {
     cy.openConfigDialog(ONE_ROUTE_TOML);
 
-    cy.openRouteDeletion();
+    cy.openRemove();
     cy.routeDeletionItems().should("have.length", 1);
     cy.routeDeletionItems().first().click();
 

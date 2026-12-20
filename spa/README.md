@@ -34,9 +34,8 @@ The dialog has these modes, as a row that scrolls sideways on a phone:
   opens a full-screen editor on a phone.
 - **Add Stops (wizard)** - the step-by-step builder: search stops by name, pick
   their direction headings, and write them into a page.
-- **Delete Stops** - tick the direction headings a stop should stop
-  showing.
-- **Routes** - remove whole pages.
+- **Remove** - tick direction headings on the current route to drop them, or
+  tick whole pages to delete them, then review and confirm.
 - **Clean up** - prepare the rewrite for configs written for the server version,
   then review it: **Apply clean-up** or **Cancel clean-up**.
 

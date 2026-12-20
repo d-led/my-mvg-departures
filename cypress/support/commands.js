@@ -454,25 +454,21 @@ Cypress.Commands.add("applyNextToMeForm", () => cy.contains(".page-row-form butt
 
 Cypress.Commands.add("nextToMeForm", () => cy.get(".page-row-form"));
 
-/** The dialog's other screens: the wizard and the two ways of deleting. */
+/** The dialog's other screens: the wizard and the Remove view. */
 Cypress.Commands.add("openWizard", () => {
-  cy.get(".config-method-selector").contains("button", "Wizard").click();
+  cy.get(".config-method-selector").contains("button", "Add Stops (wizard)").click();
   cy.get(".wizard-content").should("be.visible");
 });
 
-Cypress.Commands.add("openHeaderDeletion", () => {
-  cy.get(".config-method-selector").contains("button", "Delete Stops").click();
+Cypress.Commands.add("openRemove", () => {
+  cy.get(".config-method-selector").contains("button", "Remove").click();
 });
 
-Cypress.Commands.add("openRouteDeletion", () => {
-  cy.get(".config-method-selector").contains("button", "Routes").click();
-});
-
-Cypress.Commands.add("headerDeletionItems", () => cy.get(".delete-list .delete-item"));
+Cypress.Commands.add("headerDeletionItems", () => cy.get(".delete-stops-list .delete-item"));
 
 Cypress.Commands.add("routeDeletionItems", () => cy.get(".delete-routes-list .delete-item"));
 
-Cypress.Commands.add("routeDeletionHint", () => cy.get(".delete-routes-hint"));
+Cypress.Commands.add("routeDeletionHint", () => cy.get(".delete-routes-warning"));
 
 Cypress.Commands.add("reviewDeletion", () => cy.get(".modal-footer").contains("button", "Review Delete").click());
 

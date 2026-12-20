@@ -80,22 +80,11 @@
   let pasteSuccess = $state(false);
   let pasteError = $state(false);
   let showWizard = $state(false);
-  let showDelete = $state(false);
-  let showDeleteRoutes = $state(false);
-  let deleteRoutesStep = $state<"select" | "confirm">("select");
-  let deleteRoutesSelections = $state<Set<string>>(new Set());
-  let deleteStep = $state<"select" | "confirm">("select");
-  let deleteCandidates = $state<
-    {
-      id: string;
-      stopId: string;
-      stopName: string;
-      kind: "direction" | "ungrouped";
-      directionName?: string;
-      label: string;
-    }[]
-  >([]);
-  let deleteSelections = $state<Set<string>>(new Set());
+  let showRemove = $state(false);
+  let removeStep = $state<"select" | "confirm">("select");
+  let removeRouteSelections = $state<Set<string>>(new Set());
+  let removeStopSelections = $state<Set<string>>(new Set());
+  let deleteCandidates = $state<DeleteCandidate[]>([]);
   let deleteError = $state<string | null>(null);
   let deleteRouteLabel = $state<string>("");
   let deleteDisabled = $state(false);
@@ -158,11 +147,20 @@
     endLine: number;
   };
 
-  function buildDeletableRoutes(): DeletableRoute[] {
-    const items: DeletableRoute[] = [];
-    if (!configText.trim()) return items;
+  type DeleteCandidate = {
+    id: string;
+    stopId: string;
+    stopName: string;
+    kind: "direction" | "ungrouped";
+    directionName?: string;
+    label: string;
+  };
 
-    const lines = configText.split("\n");
+  function buildDeletableRoutes(text: string = configText): DeletableRoute[] {
+    const items: DeletableRoute[] = [];
+    if (!text.trim()) return items;
+
+    const lines = text.split("\n");
 
     // Find [[routes]] blocks (exclude default "/" and on-the-run)
     let i = 0;
@@ -232,61 +230,52 @@
   /** The last page is what the app opens; removing it would leave nothing to show. */
   const deletingEveryRoute = $derived(
     deletableConfigItems.length > 0 &&
-      deleteRoutesSelections.size >= deletableConfigItems.length,
+      removeRouteSelections.size >= deletableConfigItems.length,
   );
 
-  function toggleDeleteRoutesSelection(id: string) {
-    const next = new Set(deleteRoutesSelections);
+  const selectedStopCandidates = $derived(
+    deleteCandidates.filter((candidate) =>
+      removeStopSelections.has(candidate.id),
+    ),
+  );
+
+  const selectedRouteItems = $derived(
+    deletableConfigItems.filter((item) => removeRouteSelections.has(item.id)),
+  );
+
+  const hasRemovalSelection = $derived(
+    selectedStopCandidates.length > 0 || selectedRouteItems.length > 0,
+  );
+
+  function toggleSelection(selection: Set<string>, id: string): Set<string> {
+    const next = new Set(selection);
     if (next.has(id)) {
       next.delete(id);
     } else {
       next.add(id);
     }
-    deleteRoutesSelections = next;
+    return next;
   }
 
-  function applyRoutesDeletions() {
-    if (deleteRoutesSelections.size === 0) return;
-
-    const itemsToDelete = deletableConfigItems.filter((item) =>
-      deleteRoutesSelections.has(item.id),
+  /** Route blocks, cut from the end so the earlier line numbers stay valid. */
+  function removeRoutesFrom(text: string, selections: Set<string>): string {
+    const itemsToDelete = buildDeletableRoutes(text).filter((item) =>
+      selections.has(item.id),
     );
-    if (itemsToDelete.length === 0) return;
+    if (itemsToDelete.length === 0) return text;
 
-    // Delete in reverse order (end to start) so line indices stay valid
     const sorted = [...itemsToDelete].sort((a, b) => b.startLine - a.startLine);
-    let lines = configText.split("\n");
+    let lines = text.split("\n");
 
     for (const item of sorted) {
-      const before = lines.slice(0, item.startLine);
-      const after = lines.slice(item.endLine);
-      lines = [...before, ...after];
+      lines = [...lines.slice(0, item.startLine), ...lines.slice(item.endLine)];
     }
 
-    configText = lines
-      .join("\n")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim();
-    deleteRoutesSelections = new Set();
-    deleteRoutesStep = "select";
-    showDeleteRoutes = false;
-  }
-
-  function startDeleteRoutesFlow() {
-    deleteRoutesStep = "select";
-    deleteRoutesSelections = new Set();
-    showDeleteRoutes = true;
+    return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
   }
 
   function buildDeleteCandidates(): {
-    candidates: {
-      id: string;
-      stopId: string;
-      stopName: string;
-      kind: "direction" | "ungrouped";
-      directionName?: string;
-      label: string;
-    }[];
+    candidates: DeleteCandidate[];
     routeLabel: string;
     disabled: boolean;
     error?: string;
@@ -327,14 +316,7 @@
         };
       }
 
-      const candidates: {
-        id: string;
-        stopId: string;
-        stopName: string;
-        kind: "direction" | "ungrouped";
-        directionName?: string;
-        label: string;
-      }[] = [];
+      const candidates: DeleteCandidate[] = [];
 
       for (const stop of route.stops) {
         const stopName = stop.stationName;
@@ -395,30 +377,46 @@
     }
   }
 
-  function startDeleteFlow() {
+  function startRemoveFlow() {
     const result = buildDeleteCandidates();
     deleteCandidates = result.candidates;
     deleteRouteLabel = result.routeLabel;
     deleteDisabled = result.disabled;
     deleteError = result.error ?? null;
-    deleteSelections = new Set();
-    deleteStep = "select";
-    showDelete = true;
+    removeStopSelections = new Set();
+    removeRouteSelections = new Set();
+    removeStep = "select";
+    showRemove = true;
   }
 
-  function toggleDeleteSelection(id: string) {
-    const next = new Set(deleteSelections);
-    if (next.has(id)) {
-      next.delete(id);
-    } else {
-      next.add(id);
-    }
-    deleteSelections = next;
+  function closeRemoveFlow() {
+    showRemove = false;
+    removeStep = "select";
+    removeStopSelections = new Set();
+    removeRouteSelections = new Set();
   }
 
-  function applyDeletions() {
-    if (deleteSelections.size === 0) {
+  function applyRemovals() {
+    if (!hasRemovalSelection || deletingEveryRoute) {
       return;
+    }
+
+    let text = configText;
+    if (selectedRouteItems.length > 0) {
+      text = removeRoutesFrom(text, removeRouteSelections);
+    }
+    if (selectedStopCandidates.length > 0) {
+      text = deleteSelectedStops(text, removeStopSelections);
+    }
+
+    configText = text;
+    closeRemoveFlow();
+  }
+
+  /** Drops the ticked direction headings from the current route's stops. */
+  function deleteSelectedStops(text: string, selections: Set<string>): string {
+    if (selections.size === 0) {
+      return text;
     }
 
     const currentPath = getCurrentRoutePath();
@@ -428,7 +426,7 @@
     >();
 
     for (const candidate of deleteCandidates) {
-      if (!deleteSelections.has(candidate.id)) {
+      if (!selections.has(candidate.id)) {
         continue;
       }
       const stopKey = `${candidate.stopId}::${candidate.stopName}`;
@@ -447,7 +445,7 @@
       }
     }
 
-    const lines = configText.split("\n");
+    const lines = text.split("\n");
     const output: string[] = [];
     let currentRoutePathInBlock: string | null = null;
     let insideRouteBlock = false;
@@ -638,10 +636,7 @@
 
     flushStop();
 
-    configText = output.join("\n").trim();
-    showDelete = false;
-    deleteSelections = new Set();
-    deleteStep = "select";
+    return output.join("\n").trim();
   }
 
   /** True if the line is a TOML section header (not a comment; starts with [ and ends with ]). */
@@ -1380,176 +1375,138 @@
       onTheRunDisabled={isOnTheRunRoute(getCurrentRoutePath())}
       {proxyUrl}
     />
-  {:else if showDeleteRoutes}
-    <div class="modal-content delete-routes-content">
+  {:else if showRemove}
+    <div class="modal-content remove-content">
       <div class="modal-header">
-        <h2>Delete Routes</h2>
+        <h2>Remove</h2>
         <button
           class="close-button"
-          onclick={() => (showDeleteRoutes = false)}
+          onclick={closeRemoveFlow}
           aria-label="Close">×</button
         >
       </div>
       <div class="modal-body">
-        <p class="delete-routes-hint">
-          Select the routes to remove from your configuration.
-        </p>
-        {#if deletableConfigItems.length === 0}
-          <p class="delete-routes-empty">
-            Nothing to delete yet: this config has no pages.
-          </p>
-        {:else}
-          {#if deletingEveryRoute}
-            <p class="delete-routes-hint" role="status">
-              A configuration needs a page: leave at least one unticked.
+        {#if removeStep === "select"}
+          <section class="remove-section">
+            <h3>Stops on this route</h3>
+            <p class="delete-route-label">
+              Current route: <strong>{deleteRouteLabel || "(default)"}</strong>
             </p>
-          {/if}
-          {#if deleteRoutesStep === "select"}
-            <div class="delete-routes-list delete-list" role="list">
-              {#each deletableConfigItems as item (item.id)}
-                <label class="delete-routes-item delete-item" role="listitem">
-                  <input
-                    type="checkbox"
-                    class="delete-checkbox"
-                    checked={deleteRoutesSelections.has(item.id)}
-                    onchange={() => toggleDeleteRoutesSelection(item.id)}
-                  />
-                  <span class="delete-routes-label delete-item-label">
-                    {item.label}
-                    <span class="delete-routes-path">{item.path}</span>
-                  </span>
-                </label>
-              {/each}
-            </div>
-          {:else if deleteRoutesStep === "confirm"}
-            <div class="delete-confirm">
-              <h3>Confirm deletion</h3>
-              <ul>
-                {#each deletableConfigItems.filter( (item) => deleteRoutesSelections.has(item.id) ) as item (item.id)}
-                  <li>
-                    {item.label}
-                    <span class="delete-routes-path">{item.path}</span>
-                  </li>
+            <p class="delete-hint">
+              Tick the direction headings to delete (current route only). Next
+              to me is excluded.
+            </p>
+
+            {#if deleteError}
+              <div class="error-message" role="alert">
+                {deleteError}
+              </div>
+            {/if}
+
+            {#if deleteDisabled}
+              <div class="delete-disabled">
+                Delete is not available for this route.
+              </div>
+            {:else if deleteCandidates.length === 0}
+              <div class="delete-disabled">No deletable headers found.</div>
+            {:else}
+              <div class="delete-stops-list delete-list" role="list">
+                {#each deleteCandidates as item (item.id)}
+                  <label class="delete-item" role="listitem">
+                    <input
+                      type="checkbox"
+                      class="delete-checkbox"
+                      checked={removeStopSelections.has(item.id)}
+                      onchange={() =>
+                        (removeStopSelections = toggleSelection(
+                          removeStopSelections,
+                          item.id,
+                        ))}
+                    />
+                    <span class="delete-item-label">{item.label}</span>
+                  </label>
                 {/each}
-              </ul>
-            </div>
-          {/if}
-        {/if}
-      </div>
-      {#if deletableConfigItems.length > 0}
-        <div class="modal-footer">
-          {#if deleteRoutesStep === "confirm"}
-            <button
-              class="button button-secondary"
-              onclick={() => (deleteRoutesStep = "select")}>Back</button
-            >
-            <button
-              class="button button-secondary"
-              onclick={() => (showDeleteRoutes = false)}>Cancel</button
-            >
-            <button
-              class="button button-primary"
-              onclick={applyRoutesDeletions}
-              disabled={deleteRoutesSelections.size === 0 || deletingEveryRoute}
-              >Confirm Delete</button
-            >
-          {:else}
-            <button
-              class="button button-secondary"
-              onclick={() => (showDeleteRoutes = false)}>Cancel</button
-            >
-            <button
-              class="button button-primary"
-              onclick={() => (deleteRoutesStep = "confirm")}
-              disabled={deleteRoutesSelections.size === 0 || deletingEveryRoute}
-              >Review Delete</button
-            >
-          {/if}
-        </div>
-      {/if}
-    </div>
-  {:else if showDelete}
-    <div class="modal-content">
-      <div class="modal-header">
-        <h2>Delete from Current Route</h2>
-        <button
-          class="close-button"
-          onclick={() => (showDelete = false)}
-          aria-label="Close">×</button
-        >
-      </div>
-      <div class="modal-body">
-        <p class="delete-route-label">
-          Current route: <strong>{deleteRouteLabel || "(default)"}</strong>
-        </p>
-        <p class="delete-hint">
-          Select the headers to delete (current route only). Next to me is
-          excluded.
-        </p>
+              </div>
+            {/if}
+          </section>
 
-        {#if deleteError}
-          <div class="error-message" role="alert">
-            {deleteError}
-          </div>
-        {/if}
-
-        {#if deleteDisabled}
-          <div class="delete-disabled">
-            Delete is not available for this route.
-          </div>
-        {:else if deleteCandidates.length === 0}
-          <div class="delete-disabled">No deletable headers found.</div>
+          <section class="remove-section">
+            <h3>Routes</h3>
+            <p class="delete-routes-hint">
+              Select the routes to remove from your configuration.
+            </p>
+            {#if deletableConfigItems.length === 0}
+              <p class="delete-routes-empty">
+                Nothing to delete yet: this config has no pages.
+              </p>
+            {:else}
+              {#if deletingEveryRoute}
+                <p class="delete-routes-warning" role="status">
+                  A configuration needs a page: leave at least one unticked.
+                </p>
+              {/if}
+              <div class="delete-routes-list delete-list" role="list">
+                {#each deletableConfigItems as item (item.id)}
+                  <label class="delete-routes-item delete-item" role="listitem">
+                    <input
+                      type="checkbox"
+                      class="delete-checkbox"
+                      checked={removeRouteSelections.has(item.id)}
+                      onchange={() =>
+                        (removeRouteSelections = toggleSelection(
+                          removeRouteSelections,
+                          item.id,
+                        ))}
+                    />
+                    <span class="delete-routes-label delete-item-label">
+                      {item.label}
+                      <span class="delete-routes-path">{item.path}</span>
+                    </span>
+                  </label>
+                {/each}
+              </div>
+            {/if}
+          </section>
         {:else}
-          {#if deleteStep === "select"}
-            <div class="delete-list" role="list">
-              {#each deleteCandidates as item (item.id)}
-                <label class="delete-item" role="listitem">
-                  <input
-                    type="checkbox"
-                    class="delete-checkbox"
-                    checked={deleteSelections.has(item.id)}
-                    onchange={() => toggleDeleteSelection(item.id)}
-                  />
-                  <span class="delete-item-label">{item.label}</span>
-                </label>
+          <div class="delete-confirm">
+            <h3>Confirm deletion</h3>
+            <ul>
+              {#each selectedStopCandidates as item (item.id)}
+                <li>{item.label}</li>
               {/each}
-            </div>
-          {:else if deleteStep === "confirm"}
-            <div class="delete-confirm">
-              <h3>Confirm deletion</h3>
-              <ul>
-                {#each deleteCandidates.filter( (c) => deleteSelections.has(c.id) ) as item (item.id)}
-                  <li>{item.label}</li>
-                {/each}
-              </ul>
-            </div>
-          {/if}
+              {#each selectedRouteItems as item (item.id)}
+                <li>
+                  {item.label}
+                  <span class="delete-routes-path">{item.path}</span>
+                </li>
+              {/each}
+            </ul>
+          </div>
         {/if}
       </div>
       <div class="modal-footer">
-        {#if deleteStep === "confirm"}
+        {#if removeStep === "confirm"}
           <button
             class="button button-secondary"
-            onclick={() => (deleteStep = "select")}>Back</button
+            onclick={() => (removeStep = "select")}>Back</button
           >
-          <button
-            class="button button-secondary"
-            onclick={() => (showDelete = false)}>Cancel</button
+          <button class="button button-secondary" onclick={closeRemoveFlow}
+            >Cancel</button
           >
           <button
             class="button button-primary"
-            onclick={applyDeletions}
-            disabled={deleteSelections.size === 0}>Confirm Delete</button
+            onclick={applyRemovals}
+            disabled={!hasRemovalSelection || deletingEveryRoute}
+            >Confirm Delete</button
           >
         {:else}
-          <button
-            class="button button-secondary"
-            onclick={() => (showDelete = false)}>Cancel</button
+          <button class="button button-secondary" onclick={closeRemoveFlow}
+            >Cancel</button
           >
           <button
             class="button button-primary"
-            onclick={() => (deleteStep = "confirm")}
-            disabled={deleteSelections.size === 0 || deleteDisabled}
+            onclick={() => (removeStep = "confirm")}
+            disabled={!hasRemovalSelection || deletingEveryRoute}
             >Review Delete</button
           >
         {/if}
@@ -1578,17 +1535,10 @@
         </button>
         <button
           class="method-button"
-          onclick={startDeleteFlow}
-          title="Delete headers from the current route"
+          onclick={startRemoveFlow}
+          title="Remove stops from the current route or whole routes"
         >
-          Delete Stops
-        </button>
-        <button
-          class="method-button"
-          onclick={startDeleteRoutesFlow}
-          title="Delete routes from the file"
-        >
-          Routes
+          Remove
         </button>
         <button
           class="method-button"
@@ -2216,7 +2166,27 @@
     padding-left: 1.25rem;
   }
 
-  .delete-routes-hint {
+  .remove-content .modal-body {
+    overflow-y: auto;
+  }
+
+  .remove-section + .remove-section {
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid #e5e7eb;
+  }
+
+  :global([data-theme="dark"]) .remove-section + .remove-section {
+    border-color: #374151;
+  }
+
+  .remove-section h3 {
+    margin: 0 0 0.5rem;
+    font-size: 1rem;
+  }
+
+  .delete-routes-hint,
+  .delete-routes-warning {
     color: #6b7280;
     font-size: 0.9rem;
     margin-bottom: 1rem;
