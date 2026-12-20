@@ -461,7 +461,7 @@ Cypress.Commands.add("openWizard", () => {
 });
 
 Cypress.Commands.add("openHeaderDeletion", () => {
-  cy.get(".config-method-selector").contains("button", "Delete (current route)").click();
+  cy.get(".config-method-selector").contains("button", "Delete Stops").click();
 });
 
 Cypress.Commands.add("openRouteDeletion", () => {

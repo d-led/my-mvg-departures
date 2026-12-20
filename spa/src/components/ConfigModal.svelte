@@ -1581,7 +1581,7 @@
           onclick={startDeleteFlow}
           title="Delete headers from the current route"
         >
-          Delete (current route)
+          Delete Stops
         </button>
         <button
           class="method-button"
