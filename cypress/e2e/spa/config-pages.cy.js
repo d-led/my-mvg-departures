@@ -34,11 +34,30 @@ station_id = "de:09162:1000"
 station_name = "Hauptbahnhof"
 `;
 
-function visitWithConfig(hash = "/") {
+const TWO_STOPS = `
+[display]
+title = "Pages e2e"
+
+[[routes]]
+path = "/"
+
+[[routes.display]]
+title = "Home"
+
+[[routes.stops]]
+station_id = "de:09162:1110"
+station_name = "Giesing"
+
+[[routes.stops]]
+station_id = "de:09162:1000"
+station_name = "Hauptbahnhof"
+`;
+
+function visitWithConfig(hash = "/", toml = TWO_ROUTES) {
   cy.intercept("**/api/bgw-pt/v3/**", { statusCode: 200, body: [] });
   cy.visit(hash, {
     onBeforeLoad(win) {
-      win.localStorage.setItem(CONFIG_TOML_KEY, TWO_ROUTES);
+      win.localStorage.setItem(CONFIG_TOML_KEY, toml);
     },
   });
 }
@@ -99,6 +118,22 @@ describe("SPA configurator", () => {
 
       expect(paths).to.deep.equal(["/work", "/"]);
       expect(saved).to.contain("Hauptbahnhof");
+    });
+  });
+
+  it("moves a stop down within a route, and keeps the new order on save", () => {
+    visitWithConfig("/", TWO_STOPS);
+    cy.openConfigurator();
+
+    cy.openConfigRoute("Home");
+    cy.moveConfigStopWithKeyboard("Giesing", "down");
+    cy.configStopNames().should("deep.equal", ["Hauptbahnhof", "Giesing"]);
+    cy.saveConfigDialog();
+
+    cy.storedConfig().should((saved) => {
+      const home = saved.slice(saved.indexOf('title = "Home"'));
+
+      expect(home.indexOf('station_name = "Hauptbahnhof"')).to.be.lessThan(home.indexOf('station_name = "Giesing"'));
     });
   });
 

@@ -286,6 +286,16 @@ Cypress.Commands.add("moveConfigRouteWithKeyboard", (name, to) => {
     .trigger("keydown", { key: to === "up" ? "ArrowUp" : "ArrowDown", altKey: true });
 });
 
+/** Reorders a stop with the keyboard: Alt+Arrow on its grip. */
+Cypress.Commands.add("moveConfigStopWithKeyboard", (name, to) => {
+  cy.get(".cfg .row.sub")
+    .contains(".name", name)
+    .closest(".row")
+    .find(".grip")
+    .focus()
+    .trigger("keydown", { key: to === "up" ? "ArrowUp" : "ArrowDown", altKey: true });
+});
+
 /** The editable matches of the open direction. */
 Cypress.Commands.add("configMatches", () => cy.get('.cfg [data-role="match"] input'));
 

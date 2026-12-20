@@ -8,6 +8,7 @@
   import ConfigPages from "./ConfigPages.svelte";
   import {
     moveConfigPage,
+    moveConfigStop,
     readConfigPages,
     readDisplaySettings,
     removeConfigPage,
@@ -1055,6 +1056,11 @@
     showNotice("Pages reordered. Save to keep the new order.");
   }
 
+  function reorderStop(pageIndex: number, from: number, to: number) {
+    configText = moveConfigStop(configText, pageIndex, from, to);
+    showNotice("Stops reordered. Save to keep the new order.");
+  }
+
   function deletePage(index: number) {
     const page = configPages[index];
     if (!page) {
@@ -1709,6 +1715,7 @@
                   defaults={globalDisplay}
                   {proxyUrl}
                   onReorder={reorderPage}
+                  onReorderStop={reorderStop}
                   onRemovePage={deletePage}
                   onRemoveStop={deleteStop}
                   onApplyPage={applyPageEdit}

@@ -35,6 +35,7 @@
     pages,
     defaults,
     onReorder,
+    onReorderStop,
     onRemovePage,
     onRemoveStop,
     onApplyPage,
@@ -51,6 +52,7 @@
     /** The file's own display settings, which every page inherits. */
     defaults: DisplaySettings;
     onReorder: (from: number, to: number) => void;
+    onReorderStop: (pageIndex: number, from: number, to: number) => void;
     onRemovePage: (index: number) => void;
     onRemoveStop: (pageIndex: number, stopIndex: number) => void;
     onApplyPage: (index: number, edit: ConfigPageEdit) => void;
@@ -84,35 +86,69 @@
   /** What is being deleted: "page:0", "stop:0:1". */
   let confirming = $state<string | null>(null);
 
-  /** A page drag in flight: where it started, and where it would land. */
-  let dragFrom = $state<number | null>(null);
-  let dragOver = $state<number | null>(null);
+  type DragRole = "page" | "stop";
 
-  function pageRows(): HTMLElement[] {
-    return [...document.querySelectorAll<HTMLElement>('[data-role="page"]')];
+  /** A drag in flight: what is moved, and where it would land. */
+  let drag = $state<{
+    role: DragRole;
+    pageIndex: number;
+    from: number;
+    over: number;
+  } | null>(null);
+
+  /** The reorder result read out once per move, not once per node. */
+  let announcement = $state("");
+
+  function announce(message: string) {
+    announcement = "";
+    requestAnimationFrame(() => {
+      announcement = message;
+    });
+  }
+
+  function reorderRows(role: DragRole, pageIndex: number): HTMLElement[] {
+    const selector =
+      role === "page"
+        ? ".cfg [data-role='page']"
+        : `.cfg [data-role='stop-row'][data-page="${pageIndex}"]`;
+    return [...document.querySelectorAll<HTMLElement>(selector)];
   }
 
   /**
-   * Dragging a page by its grip. Nothing moves until the pointer is released, and
-   * Escape or a cancelled pointer leaves the order exactly as it was.
+   * Dragging a route or a stop by its grip. Nothing moves until the pointer is
+   * released, and Escape or a cancelled pointer leaves the order as it was.
    */
-  function startDrag(event: PointerEvent, index: number) {
+  function startDrag(
+    event: PointerEvent,
+    role: DragRole,
+    from: number,
+    pageIndex = -1,
+  ) {
+    if (event.button > 0) {
+      return;
+    }
     event.preventDefault();
-    dragFrom = index;
-    dragOver = index;
+    const pointerId = event.pointerId ?? 0;
+    const handle = event.currentTarget as HTMLElement;
+    try {
+      handle.setPointerCapture?.(pointerId);
+    } catch {
+      // Synthetic pointer events do not always have a capturable pointer.
+    }
+
+    drag = { role, pageIndex, from, over: from };
 
     const move = (moveEvent: PointerEvent) => {
-      const row = pageRows().find((each) => {
-        const rect = each.getBoundingClientRect();
-        return (
-          moveEvent.clientY >= rect.top && moveEvent.clientY <= rect.bottom
-        );
-      });
-      const at =
-        row?.dataset.index === undefined ? NaN : Number(row.dataset.index);
-      if (Number.isInteger(at)) {
-        dragOver = at;
+      if ((moveEvent.pointerId ?? 0) !== pointerId || drag === null) {
+        return;
       }
+      const rows = reorderRows(role, pageIndex);
+      const at = rows.findIndex((row) => {
+        const rect = row.getBoundingClientRect();
+        return moveEvent.clientY <= rect.top + rect.height / 2;
+      });
+      const over = at === -1 ? rows.length - 1 : at;
+      drag = { ...drag, over: Math.max(0, over) };
     };
 
     const finish = (commit: boolean) => {
@@ -120,13 +156,17 @@
       window.removeEventListener("pointerup", drop);
       window.removeEventListener("pointercancel", abort);
       window.removeEventListener("keydown", escape);
-      const from = dragFrom;
-      const to = dragOver;
-      dragFrom = null;
-      dragOver = null;
-      if (commit && from !== null && to !== null && from !== to) {
-        onReorder(from, to);
+      try {
+        handle.releasePointerCapture?.(pointerId);
+      } catch {
+        // Nothing was captured by this handle.
       }
+      const ended = drag;
+      drag = null;
+      if (!commit || ended === null || ended.from === ended.over) {
+        return;
+      }
+      moveRow(ended.role, ended.pageIndex, ended.from, ended.over);
     };
 
     const drop = () => finish(true);
@@ -141,6 +181,50 @@
     window.addEventListener("pointerup", drop);
     window.addEventListener("pointercancel", abort);
     window.addEventListener("keydown", escape);
+  }
+
+  /** Moves one row and says where it landed, for pointer and keyboard alike. */
+  function moveRow(
+    role: DragRole,
+    pageIndex: number,
+    from: number,
+    to: number,
+  ) {
+    if (role === "page") {
+      const title = pages[from]?.title ?? "route";
+      onReorder(from, to);
+      announce(`Moved ${title} to position ${to + 1} of ${pages.length}.`);
+      return;
+    }
+    const page = pages[pageIndex];
+    const name = page?.stops[from]?.name ?? "stop";
+    onReorderStop(pageIndex, from, to);
+    announce(
+      `Moved ${name} to position ${to + 1} of ${page?.stops.length ?? 0}.`,
+    );
+  }
+
+  /** Alt+Arrow on a grip moves the row one place, the keyboard twin of a drag. */
+  function keyboardReorder(
+    event: KeyboardEvent,
+    role: DragRole,
+    index: number,
+    pageIndex = -1,
+  ) {
+    if (
+      !event.altKey ||
+      (event.key !== "ArrowUp" && event.key !== "ArrowDown")
+    ) {
+      return;
+    }
+    const to = event.key === "ArrowUp" ? index - 1 : index + 1;
+    const count =
+      role === "page" ? pages.length : (pages[pageIndex]?.stops.length ?? 0);
+    if (to < 0 || to >= count) {
+      return;
+    }
+    event.preventDefault();
+    moveRow(role, pageIndex, index, to);
   }
 
   /** The line whose destinations are shown, and the filter over the lines. */
@@ -746,32 +830,19 @@
         {:else}
           <div
             class="page-row"
-            class:dragging={dragFrom === pageIndex}
-            class:drop-target={dragOver === pageIndex &&
-              dragFrom !== null &&
-              dragFrom !== pageIndex}
+            class:dragging={drag?.role === "page" && drag.from === pageIndex}
+            class:drop-target={drag?.role === "page" &&
+              drag.over === pageIndex &&
+              drag.from !== pageIndex}
           >
-            <span
+            <button
+              type="button"
               class="grip"
-              role="button"
-              tabindex="0"
               aria-label={`Reorder ${page.title}`}
-              onpointerdown={(event) => startDrag(event, pageIndex)}
-              onkeydown={(event) => {
-                if (!event.altKey) {
-                  return;
-                }
-                const to =
-                  event.key === "ArrowUp" ? pageIndex - 1 : pageIndex + 1;
-                if (
-                  (event.key === "ArrowUp" || event.key === "ArrowDown") &&
-                  to >= 0 &&
-                  to < pages.length
-                ) {
-                  event.preventDefault();
-                  onReorder(pageIndex, to);
-                }
-              }}>⠿</span
+              onpointerdown={(event) =>
+                startDrag(event, "page", pageIndex)}
+              onkeydown={(event) =>
+                keyboardReorder(event, "page", pageIndex)}>⠿</button
             >
             <button
               class="row-open"
@@ -829,7 +900,30 @@
               {/if}
 
               {#each page.stops as stop, stopIndex (stopIndex)}
-                <div class="row sub">
+                <div
+                  class="row sub"
+                  data-role="stop-row"
+                  data-page={pageIndex}
+                  data-index={stopIndex}
+                  class:dragging={drag?.role === "stop" &&
+                    drag.pageIndex === pageIndex &&
+                    drag.from === stopIndex}
+                  class:drop-target={drag?.role === "stop" &&
+                    drag.pageIndex === pageIndex &&
+                    drag.over === stopIndex &&
+                    drag.from !== stopIndex}
+                >
+                  <button
+                    type="button"
+                    class="grip"
+                    aria-label={`Reorder ${stop.name}`}
+                    onpointerdown={(event) =>
+                      startDrag(event, "stop", stopIndex, pageIndex)}
+                    onkeydown={(event) =>
+                      keyboardReorder(event, "stop", stopIndex, pageIndex)}
+                  >
+                    ⠿
+                  </button>
                   <button
                     class="row-open"
                     data-role="stop"
@@ -1356,6 +1450,8 @@
     </div>
   {/if}
 
+  <span class="visually-hidden" role="status">{announcement}</span>
+
   {#if openForm === "defaults" && defaultsDraft}
     <div class="form">
       <DisplayFields draft={defaultsDraft} />
@@ -1489,13 +1585,25 @@
     gap: 0.25rem;
   }
 
-  .page-row.dragging {
+  .dragging {
     opacity: 0.5;
   }
 
-  .page-row.drop-target {
+  .drop-target {
     outline: 2px solid #087bc4;
     outline-offset: -2px;
+  }
+
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
   }
 
   /* The grip is the only part that starts a drag, so a tap still opens the page.
@@ -1506,11 +1614,16 @@
     justify-content: center;
     flex: 0 0 2.75rem;
     min-height: 2.75rem;
+    padding: 0;
+    border: none;
+    background: transparent;
     color: #6b7280;
+    font: inherit;
     font-size: 1.1rem;
     line-height: 1;
     cursor: grab;
     touch-action: none;
+    -webkit-user-select: none;
     user-select: none;
   }
 
