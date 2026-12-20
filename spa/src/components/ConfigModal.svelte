@@ -28,6 +28,12 @@
   } from "../utils/config-document.js";
   import { highlightToml } from "../utils/toml-highlight.js";
   import {
+    applyTweakSections,
+    readTweakSections,
+    type TweakEntry,
+    type TweakSection,
+  } from "../utils/tweak-sections.js";
+  import {
     draftOfOnTheRun,
     hasOnTheRun,
     ON_THE_RUN_FIELDS,
@@ -81,8 +87,6 @@
   let deleteDisabled = $state(false);
   let showFullscreenEditor = $state(false);
   let showTweakOverlay = $state(false);
-  type TweakEntry = { key: string; value: string; lineIndex: number };
-  type TweakSection = { heading: string; entries: TweakEntry[] };
   let tweakSections = $state<TweakSection[]>([]);
   let wizardContext = $state<WizardConfigContext | null>(null);
   let configuratorRef = $state<{ popContext: () => boolean } | null>(null);
@@ -335,128 +339,13 @@
     closeRemoveFlow();
   }
 
-  /** True if the line is a TOML section header (not a comment; starts with [ and ends with ]). */
-  function isSectionHeader(line: string): boolean {
-    const t = line.trim();
-    return (
-      t.length > 0 && !t.startsWith("#") && t.startsWith("[") && t.endsWith("]")
-    );
-  }
-
-  /** Section heading text for display (trimmed, trailing # comment removed). */
-  function sectionHeadingText(line: string): string {
-    return line
-      .trim()
-      .replace(/\s*#.*$/, "")
-      .trim();
-  }
-
-  /** Parse all TOML sections: every non-comment line starting with [ is a heading; collect key=value lines until the next heading. */
-  function parseDisplaySections(tomlText: string): TweakSection[] {
-    const lines = tomlText.split("\n");
-    const sections: TweakSection[] = [];
-    let i = 0;
-    const keyValueRe = /^\s*([a-z][a-z0-9_]*)\s*=\s*(.*)$/;
-
-    while (i < lines.length) {
-      const line = lines[i];
-      if (isSectionHeader(line)) {
-        const heading = sectionHeadingText(line);
-        const entries: TweakEntry[] = [];
-        i += 1;
-        while (i < lines.length) {
-          const next = lines[i];
-          if (isSectionHeader(next)) {
-            break;
-          }
-          const kv = next.match(keyValueRe);
-          if (kv) {
-            const [, key, raw] = kv;
-            const rawTrimmed = raw.trim();
-            const isNonScalar =
-              rawTrimmed.startsWith("[") || rawTrimmed.startsWith("{");
-            if (!isNonScalar) {
-              let value = rawTrimmed;
-              if (value.startsWith('"')) {
-                let end = 1;
-                while (end < value.length) {
-                  if (value[end] === "\\" && end + 1 < value.length) {
-                    end += 2;
-                    continue;
-                  }
-                  if (value[end] === '"') {
-                    value = value.slice(1, end).replace(/\\"/g, '"');
-                    break;
-                  }
-                  end += 1;
-                }
-              } else if (
-                value.startsWith("'") &&
-                value.endsWith("'") &&
-                value.length >= 2
-              ) {
-                value = value.slice(1, -1);
-              } else {
-                const hashIdx = value.indexOf("#");
-                if (hashIdx !== -1) value = value.slice(0, hashIdx).trim();
-              }
-              entries.push({ key, value, lineIndex: i });
-            }
-          }
-          i += 1;
-        }
-        sections.push({ heading, entries });
-        continue;
-      }
-      i += 1;
-    }
-    return sections;
-  }
-
-  /** Format value for TOML: quote strings, leave numbers/booleans/arrays/inline tables as-is. */
-  function tomlValue(value: string): string {
-    const trimmed = value.trim();
-    if (trimmed === "true" || trimmed === "false") return trimmed;
-    const n = Number(trimmed);
-    if (!Number.isNaN(n) && trimmed !== "") return trimmed;
-    if (trimmed.startsWith("[") || trimmed.startsWith("{")) return trimmed;
-    return `"${trimmed.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
-  }
-
-  /** Apply modified tweak sections back to TOML text (updates config text only, does not save). */
-  function applyTweakDisplay(
-    tomlText: string,
-    sections: TweakSection[],
-  ): string {
-    const lines = tomlText.split("\n");
-    const lineUpdates = new Map<number, string>();
-    for (const section of sections) {
-      for (const entry of section.entries) {
-        const line = lines[entry.lineIndex];
-        if (!line) continue;
-        const keyValueRe = /^\s*([a-z][a-z0-9_]*)\s*=\s*(.*)$/;
-        if (keyValueRe.test(line)) {
-          lineUpdates.set(
-            entry.lineIndex,
-            `${entry.key} = ${tomlValue(entry.value)}`,
-          );
-        }
-      }
-    }
-    const out: string[] = [];
-    for (let idx = 0; idx < lines.length; idx++) {
-      out.push(lineUpdates.has(idx) ? lineUpdates.get(idx)! : lines[idx]);
-    }
-    return out.join("\n");
-  }
-
   function openTweak() {
-    tweakSections = parseDisplaySections(configText);
+    tweakSections = readTweakSections(configText);
     showTweakOverlay = true;
   }
 
   function closeTweakAndApply() {
-    configText = applyTweakDisplay(configText, tweakSections);
+    configText = applyTweakSections(configText, tweakSections);
     showTweakOverlay = false;
   }
 
