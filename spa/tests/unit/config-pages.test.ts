@@ -114,6 +114,31 @@ describe("readConfigPages", () => {
     ]);
   });
 
+  it("keeps the platform and stop position that tell two same-named stops apart", () => {
+    const pages = readConfigPages(`[[routes]]
+path = "/"
+
+[[routes.stops]]
+station_id = "900041102"
+station_name = "Blissestr."
+platform_filter = 1
+
+[[routes.stops]]
+station_id = "900041102"
+station_name = "Blissestr."
+stop_position_filter = "6"
+`);
+
+    expect(pages[0].stops[0]).toMatchObject({
+      name: "Blissestr.",
+      platformFilter: 1,
+    });
+    expect(pages[0].stops[1]).toMatchObject({
+      name: "Blissestr.",
+      stopPositionFilter: "6",
+    });
+  });
+
   it("shows a server config's stops as the route at / that the board shows", () => {
     const pages = readConfigPages(SERVER_FORMAT);
 

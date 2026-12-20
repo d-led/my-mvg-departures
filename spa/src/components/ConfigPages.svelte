@@ -840,12 +840,29 @@
     return page.path === page.title ? stops : `${stops} · ${page.path}`;
   }
 
+  function stopIdentity(stop: ConfigPageStop): string {
+    if (stop.label.trim() !== "") {
+      return stop.label.trim();
+    }
+    const parts: string[] = [];
+    if (stop.platformFilter !== undefined) {
+      parts.push(`Platform ${stop.platformFilter}`);
+    }
+    if (stop.stopPositionFilter !== undefined) {
+      parts.push(`Stop position ${stop.stopPositionFilter}`);
+    }
+    return parts.join(" · ");
+  }
+
   function stopSummary(stop: ConfigPageStop): string {
     const count = stop.directions.length;
+    const directions =
+      count === 0
+        ? "no directions"
+        : `${count} direction${count === 1 ? "" : "s"}`;
+    const identity = stopIdentity(stop);
 
-    return count === 0
-      ? "no directions"
-      : `${count} direction${count === 1 ? "" : "s"}`;
+    return identity === "" ? directions : `${identity} · ${directions}`;
   }
 
   /** How many settings the defaults actually set, in the file's own words. */
@@ -1090,18 +1107,6 @@
           >
             <button
               type="button"
-              class="grip"
-              aria-label={`Reorder ${page.title}`}
-              title={`Drag to reorder ${page.title}`}
-              onpointerdown={(event) =>
-                startDrag(event, "page", pageIndex)}
-              onkeydown={(event) =>
-                keyboardReorder(event, "page", pageIndex)}
-            >
-              {@render grip()}
-            </button>
-            <button
-              type="button"
               class="row-open"
               data-role="page"
               data-index={pageIndex}
@@ -1121,6 +1126,18 @@
                 <span class="name">{page.title}</span>
                 <span class="meta">{pageSummary(page)}</span>
               </span>
+            </button>
+            <button
+              type="button"
+              class="grip"
+              aria-label={`Reorder ${page.title}`}
+              title={`Drag to reorder ${page.title}`}
+              onpointerdown={(event) =>
+                startDrag(event, "page", pageIndex)}
+              onkeydown={(event) =>
+                keyboardReorder(event, "page", pageIndex)}
+            >
+              {@render grip()}
             </button>
           </div>
 
@@ -1231,18 +1248,6 @@
                 >
                   <button
                     type="button"
-                    class="grip"
-                    aria-label={`Reorder ${stop.name}`}
-                    title={`Drag to reorder ${stop.name}`}
-                    onpointerdown={(event) =>
-                      startDrag(event, "stop", stopIndex, pageIndex)}
-                    onkeydown={(event) =>
-                      keyboardReorder(event, "stop", stopIndex, pageIndex)}
-                  >
-                    {@render grip()}
-                  </button>
-                  <button
-                    type="button"
                     class="row-open"
                     data-role="stop"
                     aria-expanded={openStop === stopIndex}
@@ -1261,6 +1266,18 @@
                       <span class="name">{stop.name}</span>
                       <span class="meta">{stopSummary(stop)}</span>
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    class="grip"
+                    aria-label={`Reorder ${stop.name}`}
+                    title={`Drag to reorder ${stop.name}`}
+                    onpointerdown={(event) =>
+                      startDrag(event, "stop", stopIndex, pageIndex)}
+                    onkeydown={(event) =>
+                      keyboardReorder(event, "stop", stopIndex, pageIndex)}
+                  >
+                    {@render grip()}
                   </button>
                 </div>
 
@@ -1854,7 +1871,7 @@
   .page-row {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.125rem;
     width: 100%;
     min-height: 3rem;
     min-width: 0;
@@ -1880,11 +1897,11 @@
   .row-open {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.35rem;
     flex: 1 1 auto;
     min-width: 0;
     min-height: 3.5rem;
-    padding: 0.35rem 0.5rem 0.35rem 0;
+    padding: 0.35rem 0.25rem 0.35rem 0;
     border: none;
     border-radius: 0.5rem;
     background: transparent;

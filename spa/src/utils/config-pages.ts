@@ -38,6 +38,10 @@ export interface ConfigPageStop {
   perLineDepartures?: number;
   /** `max_hours_in_advance`; absent while the file does not say. */
   hoursInAdvance?: number;
+  /** The rail platform this sub-stop narrows to, when the file sets one. */
+  platformFilter?: number | string;
+  /** The tram/bus stand this sub-stop narrows to, when the file sets one. */
+  stopPositionFilter?: number | string;
 }
 
 export interface ConfigPage {
@@ -178,6 +182,15 @@ function numberValue(
   return Number.isFinite(value) ? value : undefined;
 }
 
+/** A key that may be a number or a quoted string, as filters are written. */
+function filterValue(
+  lines: string[],
+  table: TomlTable,
+  key: string,
+): number | string | undefined {
+  return numberValue(lines, table, key) ?? stringValue(lines, table, key);
+}
+
 interface StopSection {
   stop: TomlTable;
   /** `[routes.stops.direction_mappings]`, when the stop has headings. */
@@ -218,6 +231,8 @@ function readStop(lines: string[], section: StopSection): ConfigPageStop {
     maxDepartures: numberValue(lines, stop, "max_departures_per_stop"),
     perLineDepartures: numberValue(lines, stop, "max_departures_per_route"),
     hoursInAdvance: numberValue(lines, stop, "max_hours_in_advance"),
+    platformFilter: filterValue(lines, stop, "platform_filter"),
+    stopPositionFilter: filterValue(lines, stop, "stop_position_filter"),
   };
 }
 
