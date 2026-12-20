@@ -457,6 +457,20 @@
     return routeKey.includes("|") ? routeKey.split("|")[0] : routeKey;
   }
 
+  /** Routes for one stop and all its selected sub-stops, keyed for the filter UI. */
+  function routesForStop(stopId: string): Map<string, any> {
+    const allRoutes = new SvelteMap<string, any>();
+    for (const route of subStopRoutes.get(stopId) ?? []) {
+      allRoutes.set(`${route.line} ${route.destination}`, route);
+    }
+    for (const [subStopId] of selectedSubStops) {
+      for (const route of subStopRoutes.get(subStopId) ?? []) {
+        allRoutes.set(`${route.line} ${route.destination}`, route);
+      }
+    }
+    return allRoutes;
+  }
+
   function toggleRouteFilter(subStopId: string, routeKey: string) {
     if (!filterSelectedRoutes.has(subStopId)) {
       filterSelectedRoutes.set(subStopId, new SvelteSet<string>());
@@ -754,8 +768,7 @@
 
           <div class="target-options">
             <button
-              class="target-button"
-              class:active={configTarget === "main"}
+              class={{ "target-button": true, active: configTarget === "main" }}
               onclick={() => {
                 configTarget = "main";
                 currentStep = "search";
@@ -769,8 +782,7 @@
             </button>
             {#if currentRoutePath && !isOnTheRunRoute(currentRoutePath) && !onTheRunDisabled}
               <button
-                class="target-button"
-                class:active={configTarget === "current"}
+                class={{ "target-button": true, active: configTarget === "current" }}
                 onclick={() => {
                   configTarget = "current";
                   currentStep = "search";
@@ -784,8 +796,11 @@
               </button>
             {/if}
             <button
-              class="target-button target-button-new"
-              class:active={configTarget === "route"}
+              class={{
+                "target-button": true,
+                "target-button-new": true,
+                active: configTarget === "route",
+              }}
               onclick={() => {
                 configTarget = "route";
                 currentStep = "route-details";
@@ -944,7 +959,7 @@
           {:else}
             <div class="substops-context">
               {#each Array.from(selectedStops) as stopId (stopId)}
-                {@const mainStop = searchResults.find((s) => s.id === stopId)}
+                {const mainStop = $derived(searchResults.find((s) => s.id === stopId))}
                 {#if mainStop}
                   <div class="context-item">
                     <strong>{mainStop.name}</strong> ({mainStop.id})
@@ -955,7 +970,7 @@
             
             <div class="substops-list">
               {#each Array.from(selectedStops) as stopId (stopId)}
-                {@const mainStop = searchResults.find((s) => s.id === stopId)}
+                {const mainStop = $derived(searchResults.find((s) => s.id === stopId))}
                 {#if mainStop && mainStop.subStops && mainStop.subStops.length > 0}
                   <div class="substop-group">
                     <h4 class="substop-group-title">{mainStop.name}</h4>
@@ -975,11 +990,13 @@
                         const bVal = typeof b.platformValue === 'number' ? b.platformValue : (typeof b.platformValue === 'string' ? parseInt(b.platformValue) || 0 : 0);
                         return aVal - bVal;
                       }) as subStop (subStop.id)}
-                        {@const routes = subStopRoutes.get(subStop.id) || []}
-                        {@const isSelected = selectedSubStops.has(subStop.id)}
-                        {@const subStopData = selectedSubStops.get(subStop.id)}
-                        {@const isDisabled = isSubStopDisabled(subStop.id)}
-                        <div class="substop-card" class:selected={isSelected} class:disabled={isDisabled}>
+                        {const routes = $derived(subStopRoutes.get(subStop.id) || [])}
+                        {const isSelected = $derived(selectedSubStops.has(subStop.id))}
+                        {const subStopData = $derived(selectedSubStops.get(subStop.id))}
+                        {const isDisabled = $derived(isSubStopDisabled(subStop.id))}
+                        <div
+                          class={{ "substop-card": true, selected: isSelected, disabled: isDisabled }}
+                        >
                           <label class="substop-checkbox-label">
                             <input
                               type="checkbox"
@@ -1063,7 +1080,7 @@
 
             <div class="direction-mappings-list">
               {#each Array.from(selectedSubStops.entries()) as [subStopId, subStopData] (subStopId)}
-                {@const routes = subStopRoutes.get(subStopId) || []}
+                {const routes = $derived(subStopRoutes.get(subStopId) || [])}
                 {#if routes.length > 0}
                   <div class="direction-mappings-container">
                     <div class="direction-mappings-header">
@@ -1081,8 +1098,10 @@
                             placeholder="e.g., Towards City, Northbound"
                             value={group.title}
                             oninput={(e) => updateDirectionGroupTitle(subStopId, groupIndex, e.currentTarget.value)}
-                            class="direction-group-title-input"
-                            class:error={!group.title || group.title.trim() === ""}
+                            class={{
+                              "direction-group-title-input": true,
+                              error: !group.title || group.title.trim() === "",
+                            }}
                           />
                           <button
                             class="button-remove-group"
@@ -1097,11 +1116,10 @@
                           <p class="routes-select-label">Select routes for this group:</p>
                           <div class="route-filter-options">
                             {#each routes as route (route.transportType + '-' + route.line + '-' + route.destination)}
-                              {@const routeKey = `${route.line} ${route.destination}`}
-                              {@const isSelected = group.routes.includes(routeKey)}
+                              {const routeKey = $derived(`${route.line} ${route.destination}`)}
+                              {const isSelected = $derived(group.routes.includes(routeKey))}
                               <button
-                                class="route-filter-button"
-                                class:selected={isSelected}
+                                class={{ "route-filter-button": true, selected: isSelected }}
                                 onclick={() => toggleRouteInGroup(subStopId, groupIndex, routeKey)}
                               >
                             <span class="route-filter-line">
@@ -1139,24 +1157,8 @@
               {/each}
 
               {#each Array.from(selectedStops) as stopId (stopId)}
-                {@const stop = searchResults.find((s) => s.id === stopId)}
-                {@const allRoutes = new Map()}
-                {@const mainStopRoutes = subStopRoutes.get(stopId) || []}
-                {#each mainStopRoutes as route (`main-${stopId}-${route.line}-${route.destination}`)}
-                  {@const routeKey = `${route.line} ${route.destination}`}
-                  {#if !allRoutes.has(routeKey)}
-                    {void allRoutes.set(routeKey, route)}
-                  {/if}
-                {/each}
-                {#each Array.from(selectedSubStops.entries()) as [subStopId] (subStopId)}
-                  {@const routes = subStopRoutes.get(subStopId) || []}
-                  {#each routes as route (`sub-${subStopId}-${route.line}-${route.destination}`)}
-                    {@const routeKey = `${route.line} ${route.destination}`}
-                    {#if !allRoutes.has(routeKey)}
-                      {void allRoutes.set(routeKey, route)}
-                    {/if}
-                  {/each}
-                {/each}
+                {const stop = $derived(searchResults.find((s) => s.id === stopId))}
+                {const allRoutes = $derived(routesForStop(stopId))}
                 
                 {#if allRoutes.size > 0}
                   <div class="direction-mappings-container">
@@ -1175,8 +1177,10 @@
                             placeholder="e.g., Towards City, Northbound"
                             value={group.title}
                             oninput={(e) => updateDirectionGroupTitle(stopId, groupIndex, e.currentTarget.value)}
-                            class="direction-group-title-input"
-                            class:error={!group.title || group.title.trim() === ""}
+                            class={{
+                              "direction-group-title-input": true,
+                              error: !group.title || group.title.trim() === "",
+                            }}
                           />
                           <button
                             class="button-remove-group"
@@ -1191,11 +1195,10 @@
                           <p class="routes-select-label">Select routes for this group:</p>
                           <div class="route-filter-options">
                             {#each Array.from(allRoutes.values()) as route (route.transportType + '-' + route.line + '-' + route.destination)}
-                              {@const routeKey = `${route.line} ${route.destination}`}
-                              {@const isSelected = group.routes.includes(routeKey)}
+                              {const routeKey = $derived(`${route.line} ${route.destination}`)}
+                              {const isSelected = $derived(group.routes.includes(routeKey))}
                               <button
-                                class="route-filter-button"
-                                class:selected={isSelected}
+                                class={{ "route-filter-button": true, selected: isSelected }}
                                 onclick={() => toggleRouteInGroup(stopId, groupIndex, routeKey)}
                               >
                                 <span class="route-filter-line">
@@ -1238,7 +1241,7 @@
 
             <div class="route-filter-list">
               {#each Array.from(selectedSubStops.entries()) as [subStopId, subStopData] (subStopId)}
-                {@const routes = subStopRoutes.get(subStopId) || []}
+                {const routes = $derived(subStopRoutes.get(subStopId) || [])}
                 {#if routes.length > 0}
                   <div class="route-filter-group">
                     <h4 class="route-filter-title">
@@ -1249,11 +1252,10 @@
                     </h4>
                     <div class="route-filter-options">
                       {#each routes as route (route.transportType + '-' + route.line + '-' + route.destination)}
-                        {@const routeKey = buildRouteKey(route.line, route.destination)}
-                        {@const isSelected = filterSelectedRoutes.get(subStopId)?.has(routeKey) || false}
+                        {const routeKey = $derived(buildRouteKey(route.line, route.destination))}
+                        {const isSelected = $derived(filterSelectedRoutes.get(subStopId)?.has(routeKey) || false)}
                         <button
-                          class="route-filter-button"
-                          class:selected={isSelected}
+                          class={{ "route-filter-button": true, selected: isSelected }}
                           onclick={() => toggleRouteFilter(subStopId, routeKey)}
                         >
                           <span class="route-filter-line">
@@ -1293,7 +1295,7 @@
           <div class="config-preview">
             {#if selectFullStop}
               {#each Array.from(selectedStops) as stopId (stopId)}
-                {@const stop = searchResults.find((s) => s.id === stopId)}
+                {const stop = $derived(searchResults.find((s) => s.id === stopId))}
                 <div class="config-item">
                   <h4>{stop?.name} (Full Stop)</h4>
                   <div class="config-fields">
@@ -1314,8 +1316,8 @@
                             <div class="mapping-routes">
                               {#if group.routes.length > 0}
                                 {#each group.routes as routeKey (routeKey)}
-                                  {@const routeParts = routeKey.split(' ')}
-                                  {@const lineNumber = routeParts[0]}
+                                  {const routeParts = $derived(routeKey.split(' '))}
+                                  {const lineNumber = $derived(routeParts[0])}
                                   <span class="route-chip-small">{lineNumber}</span>
                                 {/each}
                               {:else}
@@ -1332,7 +1334,7 @@
             {/if}
             
             {#each Array.from(selectedSubStops.entries()) as [subStopId, subStopData] (subStopId)}
-              {@const stop = searchResults.find((s) => s.id === Array.from(selectedStops)[0])}
+              {const stop = $derived(searchResults.find((s) => s.id === Array.from(selectedStops)[0]))}
               <div class="config-item">
                 <h4>{stop?.name} - {subStopData.title}</h4>
                 <div class="config-fields">
@@ -1359,8 +1361,8 @@
                             <div class="mapping-routes">
                               {#if group.routes.length > 0}
                                 {#each group.routes as routeKey (routeKey)}
-                                  {@const routeParts = routeKey.split(' ')}
-                                  {@const lineNumber = routeParts[0]}
+                                  {const routeParts = $derived(routeKey.split(' '))}
+                                  {const lineNumber = $derived(routeParts[0])}
                                   <span class="route-chip-small">{lineNumber}</span>
                                 {/each}
                               {:else}
@@ -1381,7 +1383,7 @@
                         <span class="field-label">Filtered routes:</span>
                         <div class="route-chips">
                           {#each Array.from(filterSelectedRoutes.get(subStopId) || []) as routeKey (routeKey)}
-                            {@const lineNumber = routeKeyToLine(routeKey)}
+                            {const lineNumber = $derived(routeKeyToLine(routeKey))}
                             <span class="route-chip-small">{lineNumber}</span>
                           {/each}
                         </div>

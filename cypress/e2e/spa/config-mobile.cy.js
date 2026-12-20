@@ -306,7 +306,6 @@ describe("configuration dialogs on a phone", () => {
 
   it("adds a stop with the wizard", () => {
     cy.openConfigDialog(CONFIG_TOML);
-    cy.openConfigurator();
 
     // Registered after the visit, so it wins over the catch-all stub.
     cy.intercept("**/api/bgw-pt/v3/locations*", {
@@ -323,7 +322,7 @@ describe("configuration dialogs on a phone", () => {
       ],
     });
 
-    cy.openStopWizard();
+    cy.openWizard();
     cy.expectNoSidewaysScroll();
     cy.expectInsideViewport(".wizard-content");
 
@@ -333,7 +332,7 @@ describe("configuration dialogs on a phone", () => {
     cy.wizardNext();
     cy.wizardCreate();
 
-    cy.saveConfigDialog();
+    cy.saveConfig();
     cy.storedConfig().should("contain", "Marienplatz");
   });
 });

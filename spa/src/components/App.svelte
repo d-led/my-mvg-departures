@@ -762,7 +762,11 @@
   }
 </script>
 
-<div class="container" class:fill-vertical-space={currentRoute?.display?.fillVerticalSpace ?? false} role="main" aria-label="MVG Departures Dashboard">
+<div
+  class={{ container: true, "fill-vertical-space": currentRoute?.display?.fillVerticalSpace ?? false }}
+  role="main"
+  aria-label="MVG Departures Dashboard"
+>
   <div class="header-section">
     <h1>{currentRoute?.display?.title ?? "MVG Departures"}</h1>
     <div class="last-update" aria-live="polite" aria-atomic="true">

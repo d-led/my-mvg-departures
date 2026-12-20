@@ -1203,7 +1203,8 @@ function insertDisplayTable(
 
 /** The line of the first sub-table of a route block, or its end. */
 function firstSubTableLine(lines: string[]): number {
-  return nextSubTableLine(lines, 0);
+  const header = lines.findIndex((line) => /^\s*\[/.test(line));
+  return header === -1 ? lines.length : nextSubTableLine(lines, header);
 }
 
 /** The first header line after `from`, or the end of the lines. */

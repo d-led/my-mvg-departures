@@ -164,10 +164,34 @@ Cypress.Commands.add("openConfigurator", () => {
   cy.get(".cfg").should("exist");
 });
 
-/** Leaves the configurator; the file is untouched until Save. */
+/** Leaves the configurator, walking back up its open levels first. */
 Cypress.Commands.add("closeConfigurator", () => {
-  cy.get(".configurator-panel .modal-footer").contains("button", "Done").click();
+  for (let step = 0; step < 8; step += 1) {
+    cy.get("body").then(($body) => {
+      if ($body.find(".configurator-panel").length > 0) {
+        cy.get(".configurator-panel .modal-footer button").click();
+      }
+    });
+  }
   cy.get(".cfg").should("not.exist");
+});
+
+Cypress.Commands.add("configuratorFooterButton", () =>
+  cy.get(".configurator-panel .modal-footer button"),
+);
+
+Cypress.Commands.add("configuratorOpen", () => cy.get(".cfg").should("exist"));
+
+Cypress.Commands.add("configuratorClosed", () => cy.get(".cfg").should("not.exist"));
+
+Cypress.Commands.add("configuratorEscape", () => {
+  cy.get(".configurator-panel").trigger("keydown", { key: "Escape" });
+});
+
+Cypress.Commands.add("configDirectionExpanded", (index = 0, expanded = true) => {
+  cy.get('.cfg [data-role="direction"]')
+    .eq(index)
+    .should("have.attr", "aria-expanded", String(expanded));
 });
 
 /** The configurator's Done and the dialog's Save, in one go. */
@@ -232,19 +256,25 @@ Cypress.Commands.add("addConfigDirection", () => {
 });
 
 Cypress.Commands.add("deleteConfigRoute", (name) => {
-  cy.get(`.cfg [aria-label="Delete the route ${name}"]`).click();
+  cy.get(`.cfg [aria-label="Delete route ${name}"]`).click();
 });
 
 Cypress.Commands.add("confirmConfigRouteDeletion", (name) => {
-  cy.get(".cfg").contains("button", `⨯ “${name}”`).click();
+  cy.get('.cfg [data-role="confirm-route"]')
+    .should("contain", name)
+    .contains("button", "Delete route")
+    .click();
 });
 
 Cypress.Commands.add("deleteConfigStop", (name) => {
-  cy.get(`.cfg [aria-label="Delete ${name}"]`).click();
+  cy.get(`.cfg [aria-label="Delete stop ${name}"]`).click();
 });
 
 Cypress.Commands.add("confirmConfigStopDeletion", (name) => {
-  cy.get(".cfg").contains("button", `⨯ ${name}`).click();
+  cy.get('.cfg [data-role="confirm-stop"]')
+    .should("contain", name)
+    .contains("button", "Delete stop")
+    .click();
 });
 
 /** A labelled field of the configurator, by its visible label. */
@@ -333,7 +363,9 @@ Cypress.Commands.add("pickConfigStop", (name) => {
 
 /** Declines the delete the configurator asked about. */
 Cypress.Commands.add("cancelConfigRouteDeletion", () => {
-  cy.get(".cfg .actions").contains("button", "Keep").click();
+  cy.get('.cfg [data-role="confirm-route"]')
+    .contains("button", "Cancel")
+    .click();
 });
 
 // *****************************************************************************
@@ -485,12 +517,6 @@ Cypress.Commands.add("reviewDeletion", () => cy.get(".modal-footer").contains("b
 Cypress.Commands.add("reviewDeletionButton", () => cy.get(".modal-footer").contains("button", "Review Delete"));
 
 Cypress.Commands.add("confirmDeletion", () => cy.get(".modal-footer").contains("button", "Confirm Delete").click());
-
-/** The wizard, opened from the configurator to add stops to a route. */
-Cypress.Commands.add("openStopWizard", () => {
-  cy.configButton("Wizard").click();
-  cy.get(".wizard-content").should("be.visible");
-});
 
 Cypress.Commands.add("wizardPickMain", () => cy.get(".target-button").contains("Main").click());
 

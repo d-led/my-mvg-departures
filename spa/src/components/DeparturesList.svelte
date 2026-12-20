@@ -440,9 +440,11 @@
               data-time-absolute={display?.splitShowDelay ? formatPlannedTimeAbsolute(departure) : formatTimeAbsolute(departure)}
             >
               <span
-                class="platform"
-                class:stand={!departure.platform && Boolean(departure.stopPosition)}
-                class:changed={departure.platformChanged}
+                class={{
+                  platform: true,
+                  stand: !departure.platform && Boolean(departure.stopPosition),
+                  changed: departure.platformChanged,
+                }}
                 title={departure.platformChanged
                   ? "Platform changed"
                   : undefined}

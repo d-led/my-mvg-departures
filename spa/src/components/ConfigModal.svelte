@@ -7,17 +7,8 @@
   import ConfigWizard from "./ConfigWizard.svelte";
   import ConfigPages from "./ConfigPages.svelte";
   import {
-    moveConfigPage,
-    moveConfigStop,
     readConfigPages,
     readDisplaySettings,
-    removeConfigPage,
-    removeConfigStop,
-    updateConfigPage,
-    updateConfigStop,
-    addConfigPage,
-    addConfigStop,
-    updateDisplaySettings,
     type ConfigPageEdit,
     type ConfigPageStopEdit,
     type DisplaySettings,
@@ -25,24 +16,23 @@
     type NewConfigStop,
   } from "../utils/config-pages.js";
   import {
-    applyWizardConfig,
     getWizardConfigContext,
     type WizardConfigContext,
     type WizardResult,
   } from "../utils/config-modifier.js";
+  import { describeCleanup } from "../utils/config-cleanup.js";
   import {
-    cleanUpConfigToml,
-    describeCleanup,
-  } from "../utils/config-cleanup.js";
+    ConfigDocument,
+    type DeletableRoute,
+    type DeleteCandidate,
+  } from "../utils/config-document.js";
   import { highlightToml } from "../utils/toml-highlight.js";
   import {
-    addOnTheRunSection,
     draftOfOnTheRun,
     hasOnTheRun,
     ON_THE_RUN_FIELDS,
     readOnTheRunSettings,
     settingsOfOnTheRunDraft,
-    updateOnTheRunSettings,
     type OnTheRunDraft,
   } from "../utils/on-the-run-section.js";
   import { fetchToml, rawConfigUrl } from "../utils/config-url.js";
@@ -95,6 +85,8 @@
   type TweakSection = { heading: string; entries: TweakEntry[] };
   let tweakSections = $state<TweakSection[]>([]);
   let wizardContext = $state<WizardConfigContext | null>(null);
+  let configuratorRef = $state<{ popContext: () => boolean } | null>(null);
+  let configuratorNested = $state(false);
   const configStorage = new LocalStorageConfigStorage();
   const configParser = new ConfigParser();
 
@@ -106,17 +98,6 @@
       return undefined;
     }
   });
-
-  function extractStationIdFromBlock(block: string): string | null {
-    // Extract station_id from a [[stops]] block
-    const match = block.match(/station_id\s*=\s*"([^"]+)"/);
-    return match ? match[1] : null;
-  }
-
-  function extractStationNameFromBlock(block: string): string | null {
-    const match = block.match(/station_name\s*=\s*"([^"]+)"/);
-    return match ? match[1] : null;
-  }
 
   function getCurrentRoutePath(): string {
     const hash = window.location.hash.slice(1); // Remove leading #
@@ -138,95 +119,48 @@
   /** Leaving the configurator returns to the file; nothing is saved from here. */
   function closeConfigurator() {
     view = "toml";
+    configuratorNested = false;
   }
 
-  type DeletableRoute = {
-    id: string;
-    label: string;
-    path: string;
-    startLine: number;
-    endLine: number;
-  };
-
-  type DeleteCandidate = {
-    id: string;
-    stopId: string;
-    stopName: string;
-    kind: "direction" | "ungrouped";
-    directionName?: string;
-    label: string;
-  };
-
-  function buildDeletableRoutes(text: string = configText): DeletableRoute[] {
-    const items: DeletableRoute[] = [];
-    if (!text.trim()) return items;
-
-    const lines = text.split("\n");
-
-    // Find [[routes]] blocks (exclude default "/" and on-the-run)
-    let i = 0;
-    while (i < lines.length) {
-      if (lines[i].trim() === "[[routes]]") {
-        const startLine = i;
-        let path = "/";
-        let title: string | undefined;
-
-        i++;
-        while (i < lines.length) {
-          const line = lines[i];
-          const trimmed = line.trim();
-          const pathMatch =
-            trimmed.match(/path\s*=\s*"([^"]*)"/) ??
-            trimmed.match(/path\s*=\s*'([^']*)'/);
-          if (pathMatch) path = pathMatch[1];
-          if (trimmed === "[[routes.display]]") {
-            let j = i + 1;
-            while (j < lines.length) {
-              const t = lines[j].trim();
-              if (
-                t.startsWith("[[") ||
-                (t.startsWith("[") && !t.startsWith("[routes"))
-              )
-                break;
-              const titleMatch = t.match(/title\s*=\s*"([^"]*)"/);
-              if (titleMatch) {
-                title = titleMatch[1];
-                break;
-              }
-              j++;
-            }
-          }
-          if (trimmed === "[[routes]]") break;
-          if (trimmed.startsWith("[[") && !trimmed.startsWith("[[routes"))
-            break;
-          if (trimmed.match(/^\[[a-z_]+\]/) && !trimmed.startsWith("[routes"))
-            break;
-          i++;
-        }
-        const endLine = i;
-
-        const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-        // Every page is deletable, "/" included; what a config cannot lose is
-        // its last page, and the footer says so.
-        if (!isOnTheRunRoute(normalizedPath)) {
-          const displayLabel = title ?? normalizedPath;
-          items.push({
-            id: `route::${normalizedPath}`,
-            label: displayLabel,
-            path: normalizedPath,
-            startLine,
-            endLine,
-          });
-        }
-        continue;
-      }
-      i++;
+  /**
+   * Done/Back and Escape pop one level of the configurator first, like a stack:
+   * close a confirmation, form or open node before leaving the screen itself.
+   */
+  function finishConfigurator() {
+    if (onTheRunDraft !== null) {
+      onTheRunDraft = null;
+      return;
     }
-
-    return items;
+    if (configuratorRef?.popContext()) {
+      return;
+    }
+    closeConfigurator();
   }
 
-  const deletableConfigItems = $derived(buildDeletableRoutes());
+  function handleConfiguratorKeydown(event: KeyboardEvent) {
+    if (event.key !== "Escape") {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    finishConfigurator();
+  }
+
+  function handleConfiguratorNestedChange(nested: boolean) {
+    configuratorNested = nested;
+  }
+
+  const configDocument = $derived.by(() => {
+    try {
+      return ConfigDocument.parse(configText);
+    } catch {
+      return null;
+    }
+  });
+
+  const deletableConfigItems = $derived<DeletableRoute[]>(
+    configDocument?.deletableRoutes() ?? [],
+  );
 
   /** The last page is what the app opens; removing it would leave nothing to show. */
   const deletingEveryRoute = $derived(
@@ -256,23 +190,6 @@
       next.add(id);
     }
     return next;
-  }
-
-  /** Route blocks, cut from the end so the earlier line numbers stay valid. */
-  function removeRoutesFrom(text: string, selections: Set<string>): string {
-    const itemsToDelete = buildDeletableRoutes(text).filter((item) =>
-      selections.has(item.id),
-    );
-    if (itemsToDelete.length === 0) return text;
-
-    const sorted = [...itemsToDelete].sort((a, b) => b.startLine - a.startLine);
-    let lines = text.split("\n");
-
-    for (const item of sorted) {
-      lines = [...lines.slice(0, item.startLine), ...lines.slice(item.endLine)];
-    }
-
-    return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
   }
 
   function buildDeleteCandidates(): {
@@ -402,242 +319,20 @@
       return;
     }
 
-    let text = configText;
+    let document = ConfigDocument.parse(configText);
     if (selectedRouteItems.length > 0) {
-      text = removeRoutesFrom(text, removeRouteSelections);
+      document = document.removeRoutes(removeRouteSelections);
     }
     if (selectedStopCandidates.length > 0) {
-      text = deleteSelectedStops(text, removeStopSelections);
-    }
-
-    configText = text;
-    closeRemoveFlow();
-  }
-
-  /** Drops the ticked direction headings from the current route's stops. */
-  function deleteSelectedStops(text: string, selections: Set<string>): string {
-    if (selections.size === 0) {
-      return text;
-    }
-
-    const currentPath = getCurrentRoutePath();
-    const deletionsByStop = new Map<
-      string,
-      { directions: Set<string>; removeUngrouped: boolean }
-    >();
-
-    for (const candidate of deleteCandidates) {
-      if (!selections.has(candidate.id)) {
-        continue;
-      }
-      const stopKey = `${candidate.stopId}::${candidate.stopName}`;
-      if (!deletionsByStop.has(stopKey)) {
-        deletionsByStop.set(stopKey, {
-          directions: new Set(),
-          removeUngrouped: false,
-        });
-      }
-      const entry = deletionsByStop.get(stopKey)!;
-      if (candidate.kind === "direction" && candidate.directionName) {
-        entry.directions.add(candidate.directionName);
-      }
-      if (candidate.kind === "ungrouped") {
-        entry.removeUngrouped = true;
-      }
-    }
-
-    const lines = text.split("\n");
-    const output: string[] = [];
-    let currentRoutePathInBlock: string | null = null;
-    let insideRouteBlock = false;
-    let currentStopLines: string[] | null = null;
-    let currentStopIsRouteStop = false;
-
-    const flushStop = () => {
-      if (!currentStopLines) {
-        return;
-      }
-
-      const block = currentStopLines.join("\n");
-      const stopId = extractStationIdFromBlock(block);
-      const stopName = extractStationNameFromBlock(block);
-      const stopKey = stopId && stopName ? `${stopId}::${stopName}` : null;
-      const isDefaultRoute = currentPath === "/";
-      const shouldModify =
-        stopKey &&
-        deletionsByStop.has(stopKey) &&
-        ((currentStopIsRouteStop && currentRoutePathInBlock === currentPath) ||
-          (!currentStopIsRouteStop && isDefaultRoute));
-
-      if (!shouldModify) {
-        output.push(block);
-        currentStopLines = null;
-        currentStopIsRouteStop = false;
-        return;
-      }
-
-      const deletion = deletionsByStop.get(stopKey!);
-      if (!deletion) {
-        output.push(block);
-        currentStopLines = null;
-        currentStopIsRouteStop = false;
-        return;
-      }
-
-      const modified = applyStopDeletions(block, deletion);
-      if (modified.keep) {
-        output.push(modified.block);
-      }
-
-      currentStopLines = null;
-      currentStopIsRouteStop = false;
-    };
-
-    const applyStopDeletions = (
-      block: string,
-      deletion: { directions: Set<string>; removeUngrouped: boolean },
-    ): { keep: boolean; block: string } => {
-      const lines = block.split("\n");
-      const cleaned: string[] = [];
-      let directionHeader: string | null = null;
-      const directionLines: string[] = [];
-      let inDirectionMappings = false;
-      let hasMappingLines = false;
-      let skipDeletedArrayDepth = 0;
-      const countBrackets = (value: string): number => {
-        let depth = 0;
-        for (const ch of value) {
-          if (ch === "[") depth += 1;
-          if (ch === "]") depth -= 1;
-        }
-        return depth;
-      };
-
-      for (const line of lines) {
-        if (
-          line.startsWith("[stops.direction_mappings]") ||
-          line.startsWith("[routes.stops.direction_mappings]")
-        ) {
-          inDirectionMappings = true;
-          directionHeader = line;
-          continue;
-        }
-
-        if (inDirectionMappings) {
-          if (skipDeletedArrayDepth > 0) {
-            skipDeletedArrayDepth += countBrackets(line);
-            if (skipDeletedArrayDepth <= 0) {
-              skipDeletedArrayDepth = 0;
-            }
-            continue;
-          }
-
-          const trimmed = line.trim();
-          if (trimmed.startsWith("#") || trimmed === "") {
-            directionLines.push(line);
-            continue;
-          }
-          const match = line.match(/^"([^"]+)"\s*=/);
-          if (match && deletion.directions.has(match[1])) {
-            const depth = countBrackets(line);
-            if (depth > 0) {
-              skipDeletedArrayDepth = depth;
-            }
-            continue;
-          }
-          directionLines.push(line);
-          hasMappingLines = true;
-          continue;
-        }
-
-        if (deletion.removeUngrouped) {
-          if (line.startsWith("show_ungrouped")) {
-            cleaned.push("show_ungrouped = false");
-            continue;
-          }
-          if (line.startsWith("ungrouped_title")) {
-            continue;
-          }
-        }
-
-        cleaned.push(line);
-      }
-
-      if (directionHeader && directionLines.length > 0) {
-        cleaned.push(directionHeader);
-        cleaned.push(...directionLines);
-      }
-
-      const showUngroupedMatch = cleaned.find((line) =>
-        line.startsWith("show_ungrouped"),
+      document = document.removeRouteHeadings(
+        getCurrentRoutePath(),
+        deleteCandidates,
+        removeStopSelections,
       );
-      const showUngrouped = showUngroupedMatch?.includes("true") ?? false;
-      const hasDirections = hasMappingLines;
-
-      if (!showUngrouped && !hasDirections) {
-        return { keep: false, block: "" };
-      }
-
-      return { keep: true, block: cleaned.join("\n") };
-    };
-
-    for (const line of lines) {
-      if (line.startsWith("[[routes]]")) {
-        flushStop();
-        insideRouteBlock = true;
-        currentRoutePathInBlock = null;
-        output.push(line);
-        continue;
-      }
-
-      if (line.startsWith("path =") && insideRouteBlock) {
-        const match = line.match(/path\s*=\s*"([^"]+)"/);
-        if (match) {
-          currentRoutePathInBlock = match[1];
-        }
-        output.push(line);
-        continue;
-      }
-
-      if (line.startsWith("[[routes.stops]]") || line.startsWith("[[stops]]")) {
-        flushStop();
-        currentStopLines = [line];
-        currentStopIsRouteStop = line.startsWith("[[routes.stops]]");
-        continue;
-      }
-
-      if (
-        currentStopLines &&
-        (line.startsWith("[[") ||
-          (line.startsWith("[") &&
-            !line.startsWith("[stops.direction_mappings]") &&
-            !line.startsWith("[routes.stops.direction_mappings]")))
-      ) {
-        flushStop();
-        output.push(line);
-        continue;
-      }
-
-      if (currentStopLines) {
-        currentStopLines.push(line);
-        continue;
-      }
-
-      if (
-        line.startsWith("[") &&
-        !line.startsWith("[routes") &&
-        !line.startsWith("[[routes")
-      ) {
-        insideRouteBlock = false;
-        currentRoutePathInBlock = null;
-      }
-
-      output.push(line);
     }
 
-    flushStop();
-
-    return output.join("\n").trim();
+    configText = document.toml;
+    closeRemoveFlow();
   }
 
   /** True if the line is a TOML section header (not a comment; starts with [ and ends with ]). */
@@ -930,12 +625,11 @@
   function previewCleanup() {
     notice = null;
     try {
-      const cleanup = cleanUpConfigToml(configText);
+      const cleanup = ConfigDocument.parse(configText).cleanUp();
       if (!cleanup.changed) {
         showNotice(describeCleanup(cleanup));
         return;
       }
-      configParser.parseToml(cleanup.toml);
       pendingCleanup = {
         for: configText,
         toml: cleanup.toml,
@@ -1039,7 +733,7 @@
     const values = settingsOfOnTheRunDraft(onTheRunDraft);
     const before = configText;
     onTheRunDraft = null;
-    configText = updateOnTheRunSettings(configText, values);
+    configText = ConfigDocument.parse(configText).updateOnTheRun(values).toml;
     if (configText !== before) {
       showNotice("Next to me updated. Save to keep the change.");
     }
@@ -1052,12 +746,13 @@
   const globalDisplay = $derived(readDisplaySettings(configText, "global"));
 
   function reorderPage(from: number, to: number) {
-    configText = moveConfigPage(configText, from, to);
+    configText = ConfigDocument.parse(configText).movePage(from, to).toml;
     showNotice("Pages reordered. Save to keep the new order.");
   }
 
   function reorderStop(pageIndex: number, from: number, to: number) {
-    configText = moveConfigStop(configText, pageIndex, from, to);
+    configText = ConfigDocument.parse(configText).moveStop(pageIndex, from, to)
+      .toml;
     showNotice("Stops reordered. Save to keep the new order.");
   }
 
@@ -1066,14 +761,14 @@
     if (!page) {
       return;
     }
-    configText = removeConfigPage(configText, index);
+    configText = ConfigDocument.parse(configText).removePage(index).toml;
     showNotice(`Deleted the page “${page.title}”. Save to keep the change.`);
   }
 
   /** Applies one page's form; the file only moves when a value really differs. */
   function applyPageEdit(index: number, edit: ConfigPageEdit) {
     const before = configText;
-    configText = updateConfigPage(configText, index, edit);
+    configText = ConfigDocument.parse(configText).updatePage(index, edit).toml;
     if (configText !== before) {
       showNotice("Page settings updated. Save to keep the change.");
     }
@@ -1082,7 +777,10 @@
   /** The display settings of one page, which win over the file's defaults. */
   function applyPageDisplay(index: number, values: DisplaySettings) {
     const before = configText;
-    configText = updateDisplaySettings(configText, index, values);
+    configText = ConfigDocument.parse(configText).updateDisplaySettings(
+      index,
+      values,
+    ).toml;
     if (configText !== before) {
       showNotice("Page settings updated. Save to keep the change.");
     }
@@ -1091,7 +789,7 @@
   /** Adds an empty page after the last one; the card says what to do next. */
   function addPage(page: NewConfigPage) {
     const before = configText;
-    configText = addConfigPage(configText, page);
+    configText = ConfigDocument.parse(configText).addPage(page).toml;
     if (configText === before) {
       showNotice(`A page already uses the path ${page.path}.`);
       return;
@@ -1104,7 +802,10 @@
   /** The settings every page inherits. */
   function applyDefaults(values: DisplaySettings) {
     const before = configText;
-    configText = updateDisplaySettings(configText, "global", values);
+    configText = ConfigDocument.parse(configText).updateDisplaySettings(
+      "global",
+      values,
+    ).toml;
     if (configText !== before) {
       showNotice("Defaults updated. Save to keep the change.");
     }
@@ -1116,7 +817,8 @@
     if (!page || !stop) {
       return;
     }
-    configText = removeConfigStop(configText, pageIndex, stopIndex);
+    configText = ConfigDocument.parse(configText).removeStop(pageIndex, stopIndex)
+      .toml;
     showNotice(
       `Deleted “${stop.name}” from “${page.title}”. Save to keep the change.`,
     );
@@ -1129,7 +831,11 @@
     edit: ConfigPageStopEdit,
   ) {
     const before = configText;
-    configText = updateConfigStop(configText, pageIndex, stopIndex, edit);
+    configText = ConfigDocument.parse(configText).updateStop(
+      pageIndex,
+      stopIndex,
+      edit,
+    ).toml;
     if (configText !== before) {
       showNotice("Stop settings updated. Save to keep the change.");
     }
@@ -1137,7 +843,7 @@
 
   function addStop(pageIndex: number, stop: NewConfigStop) {
     const before = configText;
-    configText = addConfigStop(configText, pageIndex, stop);
+    configText = ConfigDocument.parse(configText).addStop(pageIndex, stop).toml;
     if (configText === before) {
       showNotice(`${stop.stationName} is already on this page.`);
       return;
@@ -1147,7 +853,7 @@
 
   /** Puts the page back when it went missing; it is never removed from here. */
   function restoreOnTheRun() {
-    configText = addOnTheRunSection(configText);
+    configText = ConfigDocument.parse(configText).restoreOnTheRun().toml;
     showNotice(
       "Next to me is back with its default settings. Adjust them in the text, then save.",
     );
@@ -1329,14 +1035,8 @@
     // Preserve existing layout and only update the target section
 
     try {
-      const existingConfig = configText;
-
-      if (existingConfig.trim()) {
-        configParser.parseToml(existingConfig);
-      }
-
-      const updatedConfig = applyWizardConfig(existingConfig, result);
-      configText = updatedConfig.trim();
+      const document = ConfigDocument.parse(configText);
+      configText = document.applyWizard(result).toml.trim();
 
       showWizard = false;
       errorMessage = null; // Clear any previous errors
@@ -1528,8 +1228,7 @@
       </div>
       <div class="config-method-selector" role="tablist">
         <button
-          class="method-button"
-          class:method-button-active={view === "toml"}
+          class={{ "method-button": true, "method-button-active": view === "toml" }}
           role="tab"
           aria-selected={view === "toml"}
           onclick={() => (view = "toml")}
@@ -1555,8 +1254,7 @@
           Clean up
         </button>
         <button
-          class="method-button"
-          class:method-button-active={view === "pages"}
+          class={{ "method-button": true, "method-button-active": view === "pages" }}
           role="tab"
           aria-selected={view === "pages"}
           onclick={() => (view = "pages")}
@@ -1597,13 +1295,15 @@
             role="dialog"
             aria-modal="true"
             aria-label="Configurator"
+            tabindex="-1"
+            onkeydown={handleConfiguratorKeydown}
           >
             <div class="modal-content configurator-panel">
               <div class="modal-header">
                 <h2>Configurator</h2>
                 <button
                   class="close-button"
-                  onclick={closeConfigurator}
+                  onclick={finishConfigurator}
                   aria-label="Close the configurator">×</button
                 >
               </div>
@@ -1638,7 +1338,7 @@
                 </div>
 
                 {#if onTheRunDraft !== null}
-                  {@const draft = onTheRunDraft}
+                  {const draft = $derived(onTheRunDraft)}
                   <div class="page-row-form">
                     <div class="on-the-run-fields">
                       {#each ON_THE_RUN_FIELDS as field (field.key)}
@@ -1724,8 +1424,9 @@
                   onApplyDefaults={applyDefaults}
                   onAddPage={addPage}
                   onAddStop={addStop}
-                  onAddStops={openWizard}
                   onConvert={startCleanup}
+                  onNestedChange={handleConfiguratorNestedChange}
+                  bind:this={configuratorRef}
                 />
               </div>
 
@@ -1733,9 +1434,11 @@
                 <div class="modal-footer-actions">
                   <button
                     class="button button-primary"
-                    onclick={closeConfigurator}
+                    onclick={finishConfigurator}
                   >
-                    Done
+                    {configuratorNested || onTheRunDraft !== null
+                      ? "Back"
+                      : "Done"}
                   </button>
                 </div>
               </div>
@@ -1825,8 +1528,7 @@
               <pre class="editor-highlight" aria-hidden="true" bind:this={highlightLayer}><code>{@html highlightedToml}</code></pre>
               <textarea
                 bind:value={configText}
-                class="config-textarea"
-                class:error={!!errorMessage}
+                class={{ "config-textarea": true, error: !!errorMessage }}
                 placeholder="Paste TOML config here..."
                 readonly={showFullscreenEditor}
                 onscroll={syncEditorScroll}></textarea>
@@ -1910,18 +1612,22 @@
                       </p>
                     {:else}
                       {#each tweakSections as section, sectionIdx (sectionIdx)}
-                        {@const hasVisible = tweakSectionHasVisibleEntries(
-                          section,
-                          tweakFilterParts,
-                          sectionIdx,
+                        {const hasVisible = $derived(
+                          tweakSectionHasVisibleEntries(
+                            section,
+                            tweakFilterParts,
+                            sectionIdx,
+                          ),
                         )}
                         {#if hasVisible}
                           <section class="tweak-section">
                             <h3 class="tweak-section-title">
                               {section.heading}
                               {#if section.heading === "[[routes.stops]]" || section.heading === "[[stops]]"}
-                                {@const stationNameEntry = section.entries.find(
-                                  (e) => e.key === "station_name",
+                                {const stationNameEntry = $derived(
+                                  section.entries.find(
+                                    (e) => e.key === "station_name",
+                                  ),
                                 )}
                                 {#if stationNameEntry?.value}
                                   <span class="tweak-section-context">
@@ -2619,11 +2325,6 @@
     .page-row {
       padding: 0.4rem 0.6rem;
       margin-bottom: 0.5rem;
-    }
-
-    .modal-body > p {
-      font-size: 0.85rem;
-      margin-bottom: 0.4rem;
     }
 
     .config-textarea {

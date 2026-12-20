@@ -97,6 +97,29 @@ describe("the config samples the app ships", () => {
       });
     });
 
+    it("keeps the file valid when a route without a display table gets a title", () => {
+      const pages = readConfigPages(toml);
+      const index = pages.findIndex(
+        (page) => !page.legacy && page.title === page.path,
+      );
+      if (index < 0) {
+        return;
+      }
+      const page = pages[index];
+      const edited = updateConfigPage(toml, index, {
+        path: page.path,
+        title: "Renamed Route",
+        stops: page.stops.map((stop) => ({
+          label: stop.label,
+          showUngrouped: stop.showUngrouped,
+          directions: stop.directions,
+        })),
+      });
+
+      expect(() => new ConfigParser().parseToml(edited)).not.toThrow();
+      expect(readConfigPages(edited)[index].title).toBe("Renamed Route");
+    });
+
     it("rewrites one heading without disturbing the others", () => {
       const pages = readConfigPages(toml);
       const pageIndex = pages.findIndex((page) =>

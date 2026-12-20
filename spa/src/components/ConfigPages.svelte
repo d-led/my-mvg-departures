@@ -44,8 +44,8 @@
     onApplyDefaults,
     onAddPage,
     onAddStop,
-    onAddStops,
     onConvert,
+    onNestedChange,
     proxyUrl,
   }: {
     pages: ConfigPage[];
@@ -65,9 +65,10 @@
     onApplyDefaults: (values: DisplaySettings) => void;
     onAddPage: (page: NewConfigPage) => void;
     onAddStop: (pageIndex: number, stop: NewConfigStop) => void;
-    onAddStops: () => void;
     /** Turns a server-format file's stops into routes, as a reviewable edit. */
     onConvert: () => void;
+    /** Called when the innermost open level changes, for the Back/Done label. */
+    onNestedChange?: (nested: boolean) => void;
     /** The configured CORS proxy, for providers that need it. */
     proxyUrl?: string;
   } = $props();
@@ -298,6 +299,55 @@
     openHeading = openHeading === index ? null : index;
     openLine = null;
     lineFilter = "";
+  }
+
+  const hasOpenContext = $derived(
+    confirming !== null ||
+      openForm !== null ||
+      openHeading !== null ||
+      openStop !== null ||
+      openPage !== null ||
+      openLine !== null,
+  );
+
+  $effect(() => {
+    onNestedChange?.(hasOpenContext);
+  });
+
+  /**
+   * Closes the innermost open level, the next step back in the configurator's
+   * stack. False when the tree is at its root and the screen may close.
+   */
+  export function popContext(): boolean {
+    if (confirming !== null) {
+      confirming = null;
+      return true;
+    }
+    if (openForm !== null) {
+      toggleForm(openForm);
+      return true;
+    }
+    if (openHeading !== null) {
+      openHeading = null;
+      openLine = null;
+      lineFilter = "";
+      return true;
+    }
+    if (openStop !== null) {
+      openStop = null;
+      openHeading = null;
+      openLine = null;
+      lineFilter = "";
+      return true;
+    }
+    if (openPage !== null) {
+      openPage = null;
+      openStop = null;
+      openHeading = null;
+      openForm = null;
+      return true;
+    }
+    return false;
   }
 
   function toggleForm(form: "page" | "defaults" | "add-stop" | "new-page") {
@@ -693,6 +743,9 @@
   );
 
   function openNewPage() {
+    if (openForm === "new-page") {
+      return;
+    }
     newPageDraft = { path: "", title: "" };
     toggleForm("new-page");
   }
@@ -748,47 +801,175 @@
   }
 </script>
 
-<!-- Heroicons, 20/solid "chevron-right" and "plus" (MIT) - the same set the
-     dialog's toolbar icons come from. The size sits in attributes because a
-     snippet's <svg> carries no scope class of this component, so a scoped CSS
-     width would never reach it. -->
+<!-- Small inline SVG icons for the configurator's controls. They are drawn by
+     snippets, so they carry no scope class; the adjacent text or aria-label
+     names the control and the icons stay aria-hidden. -->
 {#snippet chevron(open: boolean)}
   <svg
-    class="chevron"
-    class:chevron-open={open}
-    width="20"
-    height="20"
-    viewBox="0 0 20 20"
-    fill="currentColor"
+    class={{ icon: true, chevron: true, "chevron-open": open }}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
     aria-hidden="true"
   >
-    <path
-      fill-rule="evenodd"
-      d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
-      clip-rule="evenodd"
-    />
+    <path d="M9 6l6 6-6 6" />
   </svg>
 {/snippet}
 
 {#snippet plus()}
   <svg
-    class="chevron"
-    width="20"
-    height="20"
-    viewBox="0 0 20 20"
-    fill="currentColor"
+    class="icon"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+{/snippet}
+
+{#snippet grip()}
+  <svg class="icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+    <circle cx="7" cy="5" r="1.5" />
+    <circle cx="13" cy="5" r="1.5" />
+    <circle cx="7" cy="10" r="1.5" />
+    <circle cx="13" cy="10" r="1.5" />
+    <circle cx="7" cy="15" r="1.5" />
+    <circle cx="13" cy="15" r="1.5" />
+  </svg>
+{/snippet}
+
+{#snippet pencil()}
+  <svg
+    class="icon"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" />
+  </svg>
+{/snippet}
+
+{#snippet trash()}
+  <svg
+    class="icon"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M3 6h18" />
+    <path d="M8 6V4h8v2" />
+    <path d="M19 6l-1 14H6L5 6" />
+    <path d="M10 11v6M14 11v6" />
+  </svg>
+{/snippet}
+
+{#snippet wand()}
+  <svg
+    class="icon"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
     aria-hidden="true"
   >
     <path
-      d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z"
+      d="M15 4V2M15 10V8M11 6H9M21 6h-2M18.5 3.5l-1 1M18.5 8.5l-1-1M11.5 3.5l1 1M6 15l9-9 3 3-9 9H6v-3z"
     />
   </svg>
 {/snippet}
 
-<div class="cfg">
-  <ul class="rows">
+{#snippet cross()}
+  <svg
+    class="icon"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+{/snippet}
+
+<div class={{ cfg: true, "is-dragging": drag !== null }}>
+  <div class="cfg-toolbar">
+    <h3 class="cfg-title" id="cfg-routes-title">Routes</h3>
+    <div class="toolbar-actions">
+      <button
+        type="button"
+        class="button button-primary"
+        data-role="add-page"
+        aria-expanded={openForm === "new-page"}
+        onclick={openNewPage}
+      >
+        {@render plus()}
+        <span>Add route</span>
+      </button>
+    </div>
+  </div>
+
+  {#if openForm === "new-page" && newPageDraft}
+    <div class="form" data-role="new-page-form">
+      <label class="field">
+        <span>Path</span>
+        <input
+          bind:value={newPageDraft.path}
+          placeholder="/work"
+          aria-label="New route path"
+        />
+      </label>
+      <label class="field">
+        <span>Title</span>
+        <input
+          bind:value={newPageDraft.title}
+          placeholder="the path, unless you name it"
+          aria-label="New route title"
+        />
+      </label>
+      {#if newPageProblem}
+        <p class="problem" role="alert">{newPageProblem}</p>
+      {/if}
+      <div class="actions">
+        <button
+          type="button"
+          class="button button-secondary"
+          onclick={() => toggleForm("new-page")}>Cancel</button
+        >
+        <button
+          type="button"
+          class="button button-primary"
+          disabled={!canCreatePage}
+          onclick={applyNewPage}
+        >
+          Create
+        </button>
+      </div>
+    </div>
+  {/if}
+
+  <ul class="rows" aria-labelledby="cfg-routes-title">
     {#each pages as page, pageIndex (pageIndex)}
-      <li>
+      <li class={{ branch: true, "is-open": openPage === pageIndex }}>
         {#if page.legacy}
           <!-- The board reads the top-level stops as the route at "/", so they
                are listed here - read only, because editing one means turning it
@@ -819,21 +1000,26 @@
             {/each}
             <div class="actions">
               <button
+                type="button"
                 class="button button-secondary"
                 data-role="convert"
                 onclick={onConvert}
               >
-                Convert to routes…
+                {@render wand()}
+                <span>Convert to routes…</span>
               </button>
             </div>
           </div>
         {:else}
           <div
-            class="page-row"
-            class:dragging={drag?.role === "page" && drag.from === pageIndex}
-            class:drop-target={drag?.role === "page" &&
-              drag.over === pageIndex &&
-              drag.from !== pageIndex}
+            class={{
+              "page-row": true,
+              dragging: drag?.role === "page" && drag.from === pageIndex,
+              "drop-target":
+                drag?.role === "page" &&
+                drag.over === pageIndex &&
+                drag.from !== pageIndex,
+            }}
           >
             <button
               type="button"
@@ -842,27 +1028,30 @@
               onpointerdown={(event) =>
                 startDrag(event, "page", pageIndex)}
               onkeydown={(event) =>
-                keyboardReorder(event, "page", pageIndex)}>⠿</button
+                keyboardReorder(event, "page", pageIndex)}
             >
+              {@render grip()}
+            </button>
             <button
+              type="button"
               class="row-open"
               data-role="page"
               data-index={pageIndex}
               aria-expanded={openPage === pageIndex}
               onclick={() => togglePage(pageIndex)}
             >
+              {@render chevron(openPage === pageIndex)}
               <span class="row-text">
                 <span class="name">{page.title}</span>
                 <span class="meta">{pageSummary(page)}</span>
               </span>
-              {@render chevron(openPage === pageIndex)}
             </button>
           </div>
 
           {#if openPage === pageIndex}
             <div class="children">
               {#if openForm === "page" && pageDraft}
-                <div class="form">
+                <div class="form" data-role="page-form">
                   <label class="field">
                     <span>Title</span>
                     <input
@@ -885,10 +1074,12 @@
                   <DisplayFields draft={pageDraft.settings} />
                   <div class="actions">
                     <button
+                      type="button"
                       class="button button-secondary"
                       onclick={() => toggleForm("page")}>Cancel</button
                     >
                     <button
+                      type="button"
                       class="button button-primary"
                       disabled={pathProblem !== ""}
                       onclick={() => applyPageDraft(pageIndex)}
@@ -897,21 +1088,70 @@
                     </button>
                   </div>
                 </div>
+              {:else if confirming === `page:${pageIndex}`}
+                <div class="confirm" data-role="confirm-route">
+                  <p>Delete route “{page.title}” and its stops?</p>
+                  <div class="actions">
+                    <button
+                      type="button"
+                      class="button button-secondary"
+                      onclick={() => (confirming = null)}>Cancel</button
+                    >
+                    <button
+                      type="button"
+                      class="button button-danger"
+                      onclick={() => {
+                        confirming = null;
+                        openPage = null;
+                        onRemovePage(pageIndex);
+                      }}
+                    >
+                      Delete route
+                    </button>
+                  </div>
+                </div>
+              {:else}
+                <div class="actions node-actions">
+                  <button
+                    type="button"
+                    class="button button-secondary"
+                    data-role="page-settings"
+                    aria-expanded={openForm === "page"}
+                    onclick={() => openPageForm(page)}
+                  >
+                    {@render pencil()}
+                    <span>Edit route</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="button button-secondary danger"
+                    aria-label={`Delete route ${page.title}`}
+                    onclick={() => (confirming = `page:${pageIndex}`)}
+                  >
+                    {@render trash()}
+                    <span>Delete route</span>
+                  </button>
+                </div>
               {/if}
 
               {#each page.stops as stop, stopIndex (stopIndex)}
                 <div
-                  class="row sub"
+                  class={{
+                    "row": true,
+                    sub: true,
+                    dragging:
+                      drag?.role === "stop" &&
+                      drag.pageIndex === pageIndex &&
+                      drag.from === stopIndex,
+                    "drop-target":
+                      drag?.role === "stop" &&
+                      drag.pageIndex === pageIndex &&
+                      drag.over === stopIndex &&
+                      drag.from !== stopIndex,
+                  }}
                   data-role="stop-row"
                   data-page={pageIndex}
                   data-index={stopIndex}
-                  class:dragging={drag?.role === "stop" &&
-                    drag.pageIndex === pageIndex &&
-                    drag.from === stopIndex}
-                  class:drop-target={drag?.role === "stop" &&
-                    drag.pageIndex === pageIndex &&
-                    drag.over === stopIndex &&
-                    drag.from !== stopIndex}
                 >
                   <button
                     type="button"
@@ -922,19 +1162,20 @@
                     onkeydown={(event) =>
                       keyboardReorder(event, "stop", stopIndex, pageIndex)}
                   >
-                    ⠿
+                    {@render grip()}
                   </button>
                   <button
+                    type="button"
                     class="row-open"
                     data-role="stop"
                     aria-expanded={openStop === stopIndex}
                     onclick={() => toggleStop(stopIndex, stop)}
                   >
+                    {@render chevron(openStop === stopIndex)}
                     <span class="row-text">
                       <span class="name">{stop.name}</span>
                       <span class="meta">{stopSummary(stop)}</span>
                     </span>
-                    {@render chevron(openStop === stopIndex)}
                   </button>
                 </div>
 
@@ -1039,16 +1280,17 @@
                     {#each stop.directions as heading, headingIndex (headingIndex)}
                       <div class="row sub2">
                         <button
+                          type="button"
                           class="row-open"
                           data-role="direction"
                           aria-expanded={openHeading === headingIndex}
                           onclick={() => toggleHeading(headingIndex)}
                         >
+                          {@render chevron(openHeading === headingIndex)}
                           <span class="row-text">
                             <span class="name">{headingTitle(heading)}</span>
                             <span class="meta">{headingSummary(heading)}</span>
                           </span>
-                          {@render chevron(openHeading === headingIndex)}
                         </button>
                       </div>
 
@@ -1096,6 +1338,7 @@
                                     )}
                                 />
                                 <button
+                                  type="button"
                                   class="icon-button"
                                   aria-label={`Remove the match ${pattern || patternIndex + 1} from ${headingTitle(heading)}`}
                                   onclick={() =>
@@ -1107,7 +1350,7 @@
                                       patternIndex,
                                     )}
                                 >
-                                  ×
+                                  {@render cross()}
                                 </button>
                               </div>
                             {/each}
@@ -1156,10 +1399,13 @@
                               {#each shownLines(stop) as line (line.line)}
                                 <div class="line-row">
                                   <button
-                                    class="chip line"
-                                    class:is-on={heading.patterns.includes(
-                                      line.line,
-                                    )}
+                                    class={{
+                                      chip: true,
+                                      line: true,
+                                      "is-on": heading.patterns.includes(
+                                        line.line,
+                                      ),
+                                    }}
                                     aria-pressed={heading.patterns.includes(
                                       line.line,
                                     )}
@@ -1190,13 +1436,15 @@
                                   {#if openLine === line.line}
                                     {#each line.destinations as destination (destination)}
                                       <button
-                                        class="chip"
-                                        class:is-on={heading.patterns.includes(
-                                          destinationPattern(
-                                            line.line,
-                                            destination,
+                                        class={{
+                                          chip: true,
+                                          "is-on": heading.patterns.includes(
+                                            destinationPattern(
+                                              line.line,
+                                              destination,
+                                            ),
                                           ),
-                                        )}
+                                        }}
                                         aria-pressed={heading.patterns.includes(
                                           destinationPattern(
                                             line.line,
@@ -1233,7 +1481,9 @@
                           {/if}
 
                           <button
-                            class="button button-secondary delete"
+                            type="button"
+                            class="button button-secondary danger"
+                            aria-label={`Delete direction ${headingTitle(heading)}`}
                             onclick={() =>
                               removeHeading(
                                 pageIndex,
@@ -1242,48 +1492,57 @@
                                 headingIndex,
                               )}
                           >
-                            ⨯ Direction
+                            {@render trash()}
+                            <span>Delete direction</span>
                           </button>
                         </div>
                       {/if}
                     {/each}
 
                     <button
+                      type="button"
                       class="row add"
                       data-role="add-direction"
                       onclick={() => addHeading(pageIndex, stopIndex, stop)}
                     >
                       {@render plus()}
-                      <span class="name">Direction</span>
+                      <span class="name">Add direction</span>
                     </button>
 
                     {#if confirming === `stop:${pageIndex}:${stopIndex}`}
-                      <div class="actions">
-                        <button
-                          class="button button-secondary"
-                          onclick={() => (confirming = null)}>Keep</button
-                        >
-                        <button
-                          class="button button-secondary delete"
-                          onclick={() => {
-                            confirming = null;
-                            openStop = null;
-                            openHeading = null;
-                            onRemoveStop(pageIndex, stopIndex);
-                          }}
-                        >
-                          ⨯ {stop.name}
-                        </button>
+                      <div class="confirm" data-role="confirm-stop">
+                        <p>Delete stop “{stop.name}”?</p>
+                        <div class="actions">
+                          <button
+                            type="button"
+                            class="button button-secondary"
+                            onclick={() => (confirming = null)}>Cancel</button
+                          >
+                          <button
+                            type="button"
+                            class="button button-danger"
+                            onclick={() => {
+                              confirming = null;
+                              openStop = null;
+                              openHeading = null;
+                              onRemoveStop(pageIndex, stopIndex);
+                            }}
+                          >
+                            Delete stop
+                          </button>
+                        </div>
                       </div>
                     {:else}
-                      <div class="actions">
+                      <div class="actions node-actions">
                         <button
-                          class="button button-secondary delete"
-                          aria-label={`Delete ${stop.name}`}
+                          type="button"
+                          class="button button-secondary danger"
+                          aria-label={`Delete stop ${stop.name}`}
                           onclick={() =>
                             (confirming = `stop:${pageIndex}:${stopIndex}`)}
                         >
-                          ⨯ Stop
+                          {@render trash()}
+                          <span>Delete stop</span>
                         </button>
                       </div>
                     {/if}
@@ -1292,7 +1551,7 @@
               {/each}
 
               {#if openForm === "add-stop"}
-                <div class="form">
+                <div class="form" data-role="add-stop-form">
                   <label class="field">
                     <span>API</span>
                     <select
@@ -1319,10 +1578,12 @@
                   </label>
                   <div class="actions">
                     <button
+                      type="button"
                       class="button button-secondary"
                       onclick={() => toggleForm("add-stop")}>Cancel</button
                     >
                     <button
+                      type="button"
                       class="button button-primary"
                       disabled={isSearchingStops || stopQuery.trim() === ""}
                       onclick={searchStops}
@@ -1335,6 +1596,7 @@
                   {/if}
                   {#each stopMatches as match (match.stationId)}
                     <button
+                      type="button"
                       class="row sub"
                       onclick={() => addStop(pageIndex, match)}
                     >
@@ -1346,49 +1608,16 @@
                 </div>
               {:else}
                 <button
+                  type="button"
                   class="row add"
                   data-role="add-stop"
                   onclick={openStopSearch}
                 >
                   {@render plus()}
-                  <span class="name">Stop</span>
+                  <span class="name">Add stop</span>
                 </button>
               {/if}
 
-              <div class="actions">
-                <button
-                  class="button button-secondary"
-                  data-role="page-settings"
-                  aria-expanded={openForm === "page"}
-                  onclick={() => openPageForm(page)}
-                >
-                  ⚙ Settings
-                </button>
-                {#if confirming === `page:${pageIndex}`}
-                  <button
-                    class="button button-secondary"
-                    onclick={() => (confirming = null)}>Keep</button
-                  >
-                  <button
-                    class="button button-secondary delete"
-                    onclick={() => {
-                      confirming = null;
-                      openPage = null;
-                      onRemovePage(pageIndex);
-                    }}
-                  >
-                    ⨯ “{page.title}”
-                  </button>
-                {:else}
-                  <button
-                    class="button button-secondary delete"
-                    aria-label={`Delete the route ${page.title}`}
-                    onclick={() => (confirming = `page:${pageIndex}`)}
-                  >
-                    ⨯ Route
-                  </button>
-                {/if}
-              </div>
             </div>
           {/if}
         {/if}
@@ -1402,73 +1631,30 @@
       in the TOML tab.
     </p>
   {/if}
-  {#if openForm === "new-page" && newPageDraft}
-    <div class="form">
-      <label class="field">
-        <span>Path</span>
-        <input
-          bind:value={newPageDraft.path}
-          placeholder="/work"
-          aria-label="New route path"
-        />
-      </label>
-      <label class="field">
-        <span>Title</span>
-        <input
-          bind:value={newPageDraft.title}
-          placeholder="the path, unless you name it"
-          aria-label="New route title"
-        />
-      </label>
-      {#if newPageProblem}
-        <p class="problem" role="alert">{newPageProblem}</p>
-      {/if}
-      <div class="actions">
-        <button
-          class="button button-secondary"
-          onclick={() => toggleForm("new-page")}>Cancel</button
-        >
-        <button
-          class="button button-primary"
-          disabled={!canCreatePage}
-          onclick={applyNewPage}
-        >
-          Create
-        </button>
-      </div>
-    </div>
-  {:else}
-    <div class="actions">
-      <button
-        class="button button-secondary"
-        data-role="add-page"
-        onclick={openNewPage}>+ Route</button
-      >
-      <button class="button button-secondary" onclick={onAddStops}
-        >Wizard…</button
-      >
-    </div>
-  {/if}
-
   <span class="visually-hidden" role="status">{announcement}</span>
 
   {#if openForm === "defaults" && defaultsDraft}
-    <div class="form">
+    <div class="form" data-role="defaults-form">
       <DisplayFields draft={defaultsDraft} />
       <div class="actions">
         <button
+          type="button"
           class="button button-secondary"
           onclick={() => toggleForm("defaults")}>Cancel</button
         >
-        <button class="button button-primary" onclick={applyDefaults}
-          >Apply</button
+        <button
+          type="button"
+          class="button button-primary"
+          onclick={applyDefaults}>Apply</button
         >
       </div>
     </div>
   {:else}
     <button
+      type="button"
       class="row disclosure"
       data-role="defaults"
+      aria-expanded={openForm === "defaults"}
       onclick={() => {
         defaultsDraft = draftOfSettings(defaults);
         toggleForm("defaults");
@@ -1478,19 +1664,19 @@
         <span class="name">Defaults for every page</span>
         <span class="meta">{settingsSummary(defaults)}</span>
       </span>
-      {@render chevron(false)}
+      {@render chevron(openForm === "defaults")}
     </button>
   {/if}
 </div>
 
 <style>
-  /* The dialog owns the type and the buttons; the configurator only adds the
-     layout of one line per row. Font sizes follow the other screens: 1rem for
-     names, 0.875rem for the meta line. */
+  /* The dialog owns the type and the buttons; the configurator lays out a
+     mobile-first tree: routes as cards, their stops nested under them with a
+     leaf line, and each level's own actions right beneath its row. */
   .cfg {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 0.75rem;
     flex: 1 1 auto;
     min-height: 0;
     min-width: 0;
@@ -1501,8 +1687,54 @@
     margin: 0 auto;
     overflow-y: auto;
     overflow-x: hidden;
+    padding: 0.25rem 0 0.5rem;
+    box-sizing: border-box;
     font-size: 0.9375rem;
     color: #111827;
+  }
+
+  .cfg.is-dragging,
+  .cfg.is-dragging * {
+    cursor: grabbing;
+  }
+
+  /* The snippets' <svg> elements carry no scope class; anchor their size at
+     .cfg so every icon keeps the same box and every button lines up. */
+  .cfg :global(.icon) {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: 0 0 auto;
+  }
+
+  .cfg :global(.button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    line-height: 1;
+  }
+
+  .cfg-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .cfg-title {
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #6b7280;
+  }
+
+  .toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
 
   .rows {
@@ -1514,12 +1746,19 @@
     border-top: 1px solid #e5e7eb;
   }
 
-  .row {
+  .branch {
+    border-bottom: 1px solid #e5e7eb;
+    background: transparent;
+  }
+
+  .row,
+  .page-row {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.25rem;
     width: 100%;
     min-height: 3rem;
+    min-width: 0;
     padding: 0;
     border: none;
     border-bottom: 1px solid #e5e7eb;
@@ -1527,16 +1766,18 @@
     color: #111827;
     font: inherit;
     text-align: left;
-    cursor: pointer;
+    box-sizing: border-box;
+  }
+
+  .page-row {
+    border-bottom: none;
   }
 
   .row:last-child {
     border-bottom: none;
   }
 
-  /* A row is one tappable line: the label with what it holds underneath, and
-     the disclosure chevron at the trailing edge (Material's "label text with
-     supporting text" list item). */
+  /* One tappable line: the chevron and label with what it holds underneath. */
   .row-open {
     display: flex;
     align-items: center;
@@ -1544,14 +1785,19 @@
     flex: 1 1 auto;
     min-width: 0;
     min-height: 3.5rem;
-    padding: 0.3rem 0;
+    padding: 0.35rem 0.5rem 0.35rem 0;
     border: none;
+    border-radius: 0.5rem;
     background: transparent;
     color: inherit;
     font: inherit;
     text-align: left;
     cursor: pointer;
     touch-action: manipulation;
+  }
+
+  .row-open:hover {
+    background: #f3f4f6;
   }
 
   .row-open:active {
@@ -1563,12 +1809,9 @@
     cursor: default;
   }
 
+  .row-open.is-static:hover,
   .row-open.is-static:active {
     background: transparent;
-  }
-
-  :global([data-theme="dark"]) .row-open:active {
-    background: #1f2937;
   }
 
   .row-text {
@@ -1579,47 +1822,54 @@
     min-width: 0;
   }
 
-  .page-row {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
+  .row-text .name,
+  .row-text .meta {
+    display: block;
+    flex: 0 1 auto;
+  }
+
+  .name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+  }
+
+  .meta {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: #6b7280;
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+
+  .row .name {
+    flex: 1 1 auto;
   }
 
   .dragging {
-    opacity: 0.5;
+    opacity: 0.45;
   }
 
   .drop-target {
     outline: 2px solid #087bc4;
     outline-offset: -2px;
+    background: #eff6ff;
   }
 
-  .visually-hidden:where(:not(:focus-within, :active)) {
-    position: absolute !important;
-    clip-path: inset(50%) !important;
-    overflow: hidden !important;
-    width: 1px !important;
-    height: 1px !important;
-    margin: -1px !important;
-    padding: 0 !important;
-    border: 0 !important;
-    white-space: nowrap !important;
-  }
-
-  /* The grip is the only part that starts a drag, so a tap still opens the page.
-     It is as wide as a thumb, like the chevron. */
+  /* The grip is the only part that starts a drag; the rest of the row opens
+     the node. It stays thumb-wide on a phone. */
   .grip {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     flex: 0 0 2.75rem;
     min-height: 2.75rem;
     padding: 0;
     border: none;
+    border-radius: 0.5rem;
     background: transparent;
-    color: #6b7280;
+    color: #9ca3af;
     font: inherit;
-    font-size: 1.1rem;
     line-height: 1;
     cursor: grab;
     touch-action: none;
@@ -1627,48 +1877,17 @@
     user-select: none;
   }
 
+  .grip:hover {
+    background: #f3f4f6;
+    color: #374151;
+  }
+
   .grip:active {
     cursor: grabbing;
   }
 
-  :global([data-theme="dark"]) .grip {
-    color: #9ca3af;
-  }
-
-  .row:active {
-    background: #e5e7eb;
-  }
-
-  .row .name {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: 500;
-  }
-
-  .row .meta {
-    color: #6b7280;
-    font-size: 0.8125rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* The second line is supporting text, not a second column: it never wraps
-     and never pushes the label aside. */
-  .row-text .name,
-  .row-text .meta {
-    display: block;
-    flex: 0 1 auto;
-  }
-
-  /* The row's icon. It is drawn by a snippet, so it has no scope class: only a
-     rule anchored at .cfg reaches it. The closed chevron turns a quarter turn
-     to say "open". */
+  /* The row's chevron turns a quarter turn to say "open". */
   .cfg :global(.chevron) {
-    flex: 0 0 auto;
     color: #087bc4;
     transition: transform 120ms ease;
   }
@@ -1677,23 +1896,78 @@
     transform: rotate(90deg);
   }
 
+  .row.sub {
+    border-bottom: 1px solid #e5e7eb;
+    background: transparent;
+  }
+
+  .row.sub .row-open {
+    min-height: 3rem;
+  }
+
   .row.sub .row-text .name {
     font-size: 0.9375rem;
   }
 
+  .row.sub2 {
+    min-height: 2.75rem;
+    border-bottom: 1px solid #e5e7eb;
+  }
+
+  .row.sub2 .row-open {
+    min-height: 2.75rem;
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+  }
+
   .row.sub2 .row-text .name {
     font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .row.add {
+    justify-content: flex-start;
+    min-height: 2.75rem;
+    padding: 0.25rem 0.5rem;
+    border: none;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: #087bc4;
+    cursor: pointer;
+  }
+
+  .row.add:hover {
+    background: #f3f4f6;
   }
 
   .row.add .name {
-    color: #087bc4;
+    color: inherit;
+    font-weight: 500;
+  }
+
+  .row.disclosure {
+    min-height: 3.25rem;
+    padding: 0;
+    border: none;
+    border-top: 1px solid #e5e7eb;
+    border-radius: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .row.disclosure:hover {
+    background: #f9fafb;
   }
 
   .children {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    padding: 0.5rem 0;
+    margin: 0;
+    padding: 0.25rem 0 0.25rem 0.5rem;
+    border-left: 1px solid #e5e7eb;
+    min-width: 0;
+    box-sizing: border-box;
   }
 
   .field {
@@ -1701,11 +1975,12 @@
     flex-direction: column;
     gap: 0.15rem;
     min-width: 0;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     color: #4b5563;
   }
 
   .field input,
+  .field select,
   .match input {
     width: 100%;
     min-width: 0;
@@ -1717,6 +1992,7 @@
     color: #111827;
     font: inherit;
     font-size: 1rem;
+    box-sizing: border-box;
   }
 
   .check {
@@ -1724,7 +2000,7 @@
     align-items: center;
     gap: 0.5rem;
     min-height: 2.75rem;
-    font-size: 1rem;
+    font-size: 0.9375rem;
     color: #111827;
   }
 
@@ -1745,10 +2021,11 @@
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    padding: 0.5rem;
+    padding: 0.75rem;
     border: 1px solid #e5e7eb;
     border-radius: 0.5rem;
     background: #f9fafb;
+    min-width: 0;
   }
 
   .note,
@@ -1765,7 +2042,8 @@
     color: #b91c1c;
   }
 
-  .actions {
+  .actions,
+  .node-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
@@ -1775,16 +2053,31 @@
     min-height: 2.75rem;
   }
 
-  .delete {
-    border: 1px solid #b91c1c;
+  .cfg .danger {
+    border: 1px solid #fca5a5;
     background: transparent;
     color: #b91c1c;
     font-weight: 500;
   }
 
-  :global([data-theme="dark"]) .delete {
-    border-color: #fca5a5;
-    color: #fca5a5;
+  .cfg .danger:hover:not(:disabled) {
+    background: #fef2f2;
+  }
+
+  .confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.75rem;
+    border: 1px solid #fecaca;
+    border-radius: 0.5rem;
+    background: #fef2f2;
+    color: #991b1b;
+  }
+
+  .confirm p {
+    margin: 0;
+    font-size: 0.9375rem;
   }
 
   .matches {
@@ -1794,15 +2087,18 @@
   }
 
   .icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex: 0 0 auto;
     min-width: 2.75rem;
     min-height: 2.75rem;
+    padding: 0;
     border: 1px solid #d1d5db;
     border-radius: 0.375rem;
     background: #ffffff;
     color: #111827;
     font: inherit;
-    font-size: 1rem;
     cursor: pointer;
   }
 
@@ -1847,50 +2143,95 @@
     gap: 0.35rem;
   }
 
-  .row:focus-visible,
+  .row-open:focus-visible,
+  .grip:focus-visible,
   .chip:focus-visible,
-  .icon-button:focus-visible {
+  .icon-button:focus-visible,
+  .cfg :global(.button):focus-visible {
     outline: 2px solid #087bc4;
     outline-offset: 2px;
+  }
+
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cfg :global(.chevron),
+    .cfg :global(.button),
+    .row-open,
+    .grip {
+      transition: none;
+    }
   }
 
   /* Dark theme, the same shapes and the dialog's colours. */
   :global([data-theme="dark"]) .cfg,
   :global([data-theme="dark"]) .row,
+  :global([data-theme="dark"]) .page-row,
   :global([data-theme="dark"]) .check {
     color: #f9fafb;
   }
 
   :global([data-theme="dark"]) .rows,
+  :global([data-theme="dark"]) .branch,
+  :global([data-theme="dark"]) .row.disclosure {
+    border-color: #374151;
+  }
+
   :global([data-theme="dark"]) .form {
     background: #111827;
     border-color: #374151;
   }
 
-  :global([data-theme="dark"]) .row {
+  :global([data-theme="dark"]) .row,
+  :global([data-theme="dark"]) .row.sub,
+  :global([data-theme="dark"]) .row.sub2 {
     border-bottom-color: #374151;
   }
 
-  :global([data-theme="dark"]) .row:active {
+  :global([data-theme="dark"]) .row-open:hover,
+  :global([data-theme="dark"]) .grip:hover,
+  :global([data-theme="dark"]) .row.disclosure:hover,
+  :global([data-theme="dark"]) .row.add:hover {
+    background: #1f2937;
+  }
+
+  :global([data-theme="dark"]) .row-open:active {
     background: #374151;
   }
 
   :global([data-theme="dark"]) .row .meta,
   :global([data-theme="dark"]) .note,
-  :global([data-theme="dark"]) .field {
-    color: #d1d5db;
-  }
-
-  :global([data-theme="dark"]) .cfg :global(.chevron),
-  :global([data-theme="dark"]) .row.add .name {
-    color: #93c5fd;
-  }
-
-  :global([data-theme="dark"]) .row .meta {
+  :global([data-theme="dark"]) .field,
+  :global([data-theme="dark"]) .cfg-title {
     color: #9ca3af;
   }
 
+  :global([data-theme="dark"]) .cfg :global(.chevron),
+  :global([data-theme="dark"]) .row.add {
+    color: #93c5fd;
+  }
+
+
+  :global([data-theme="dark"]) .children {
+    border-left-color: #374151;
+  }
+
+  :global([data-theme="dark"]) .drop-target {
+    background: #172554;
+  }
+
   :global([data-theme="dark"]) .field input,
+  :global([data-theme="dark"]) .field select,
   :global([data-theme="dark"]) .match input,
   :global([data-theme="dark"]) .chip,
   :global([data-theme="dark"]) .icon-button {
@@ -1907,5 +2248,28 @@
 
   :global([data-theme="dark"]) .problem {
     color: #fca5a5;
+  }
+
+  :global([data-theme="dark"]) .cfg .danger {
+    border-color: #fca5a5;
+    color: #fca5a5;
+  }
+
+  :global([data-theme="dark"]) .cfg .danger:hover:not(:disabled) {
+    background: #450a0a;
+  }
+
+  :global([data-theme="dark"]) .confirm {
+    border-color: #7f1d1d;
+    background: #450a0a;
+    color: #fecaca;
+  }
+
+  :global([data-theme="dark"]) .grip {
+    color: #6b7280;
+  }
+
+  :global([data-theme="dark"]) .grip:hover {
+    color: #d1d5db;
   }
 </style>

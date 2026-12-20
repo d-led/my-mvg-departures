@@ -121,6 +121,42 @@ describe("SPA configurator", () => {
     });
   });
 
+  it("walks back up the tree before leaving the configurator", () => {
+    visitWithConfig();
+    cy.openConfigurator();
+    cy.openConfigRoute("Home");
+    cy.openConfigStop("Giesing");
+    cy.openConfigDirection();
+
+    cy.configuratorFooterButton().should("have.text", "Back").click();
+    cy.configDirectionExpanded(0, false);
+    cy.configInput("Name of Giesing").should("be.visible");
+
+    cy.configuratorFooterButton().click();
+    cy.configInput("Name of Giesing").should("not.exist");
+    cy.configStopNames().should("deep.equal", ["Giesing"]);
+
+    cy.configuratorFooterButton().click();
+    cy.configStopNames().should("deep.equal", []);
+
+    cy.configuratorFooterButton().should("have.text", "Done").click();
+    cy.configuratorClosed();
+  });
+
+  it("pops one level with Escape instead of cancelling the dialog", () => {
+    visitWithConfig();
+    cy.openConfigurator();
+    cy.openConfigRoute("Home");
+    cy.openConfigStop("Giesing");
+
+    cy.configuratorEscape();
+
+    cy.configuratorOpen();
+    cy.configInput("Name of Giesing").should("not.exist");
+    cy.configStopNames().should("deep.equal", ["Giesing"]);
+    cy.configuratorFooterButton().should("have.text", "Back");
+  });
+
   it("moves a stop down within a route, and keeps the new order on save", () => {
     visitWithConfig("/", TWO_STOPS);
     cy.openConfigurator();
