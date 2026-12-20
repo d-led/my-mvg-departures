@@ -22,7 +22,7 @@ header_background_brightness = 1.0
 # fits on screen. Shorten "Wuppertal" in stop names and destinations.
 [display.word_replacements]
 "\\s*Schwebebahn\\s*" = ""
-"Wuppertal" = "W-"
+"Wuppertal\\s*" = "W-"
 
 # VRR's EFA sends no CORS header; requests go through the Cloudflare Worker in
 # workers/cors-proxy. Point this at your own deployment to use a different one.
