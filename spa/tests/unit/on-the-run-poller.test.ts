@@ -5,6 +5,7 @@ import type { NearbyStation } from "../../src/domain/ports/nearby-station-reposi
 import type { DepartureCache } from "../../src/domain/ports/departure-cache.js";
 import type { PollProgress } from "../../src/domain/models/poll-progress.js";
 import type { PollCycleResult } from "../../src/domain/models/index.js";
+import { createStopConfiguration } from "../../src/domain/models/stop-configuration.js";
 
 const CHIEMGAUSTRASSE = "de:09162:1108";
 const GIESING = "de:09162:1110";
@@ -814,11 +815,231 @@ describe("OnTheRunPoller progress", () => {
       updates[0].groups.flatMap((group) => group.departures).map((d) => d.line),
     ).toEqual(["U7", "U9"]);
   });
+
+  it("uses cached departures on a non-fresh cycle", async () => {
+    vi.useFakeTimers();
+    try {
+      const store = new Map<
+        string,
+        PollCycleResult["groups"][0]["departures"]
+      >();
+      const cache: DepartureCache = {
+        get: async (id) => store.get(id) ?? null,
+        set: async (id, departures) => {
+          store.set(id, departures);
+        },
+        clear: async () => {
+          store.clear();
+        },
+      };
+      const fetchMock = vi.fn(async (url: string) => {
+        const globalId = new URL(url).searchParams.get("globalId") ?? "";
+        return jsonResponse(departuresFor(globalId));
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      const updates: PollCycleResult[] = [];
+      const poller = new OnTheRunPoller(
+        nearbySourceForStations([NEARBY_STATIONS[0]]),
+        cache,
+        {
+          radiusMeters: 100,
+          useAdapters: ["mvg"],
+          updateLocationIntervalSeconds: 0,
+          updateLocationOnEveryPoll: false,
+        },
+        { onUpdate: (result) => updates.push(result), onError: () => {} },
+        undefined,
+        [],
+        { attempts: 1, delayMs: 0 },
+      );
+
+      await poller.start();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      store.clear();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+
+      await vi.advanceTimersByTimeAsync(0);
+      poller.stop();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(updates.length).toBeGreaterThanOrEqual(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("labels MVG stop points and picks up their configured titles", async () => {
+    const stop: NearbyStation = {
+      id: CHIEMGAUSTRASSE,
+      name: "Chiemgaustr.",
+      latitude: 48.106_7,
+      longitude: 11.596_3,
+      distanceMeters: 20,
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse([
+          mvgDeparture({
+            stopPointGlobalId: `${CHIEMGAUSTRASSE}:3:3`,
+            platform: 1,
+            transportType: "BUS",
+          }),
+          mvgDeparture({
+            stopPointGlobalId: `${CHIEMGAUSTRASSE}:4:4`,
+            stopPositionNumber: 5,
+            transportType: "BUS",
+          }),
+          mvgDeparture({
+            stopPointGlobalId: `${CHIEMGAUSTRASSE}:5:5`,
+            transportType: "SBAHN",
+          }),
+          mvgDeparture({
+            stopPointGlobalId: `${CHIEMGAUSTRASSE}:6:6`,
+            transportType: undefined,
+          }),
+        ]),
+      ),
+    );
+    const updates: PollCycleResult[] = [];
+    const poller = new OnTheRunPoller(
+      nearbySourceForStations([stop]),
+      emptyCache(),
+      { radiusMeters: 100, smartSubStops: true },
+      { onUpdate: (result) => updates.push(result), onError: () => {} },
+      undefined,
+      [
+        createStopConfiguration({
+          stationId: `${CHIEMGAUSTRASSE}:3`,
+          stationName: "Configured",
+          ungroupedTitle: "Configured Bus (platform)",
+        }),
+        createStopConfiguration({
+          stationId: `${CHIEMGAUSTRASSE}:4`,
+          stationName: "Configured",
+          directionMappings: { "->Other": ["999"] },
+        }),
+        createStopConfiguration({
+          stationId: `${CHIEMGAUSTRASSE}:5`,
+          stationName: "Configured",
+        }),
+        createStopConfiguration({
+          stationId: "de:other",
+          stationName: "Configured",
+          ungroupedTitle: "Other",
+        }),
+      ],
+      { attempts: 1, delayMs: 0 },
+    );
+    poller.setFixedLocation({ latitude: 48.106_7, longitude: 11.596_3 });
+
+    await poller.start();
+    poller.stop();
+
+    const groups = updates[0].groups;
+    expect(groups.map((group) => group.stopName)).toEqual([
+      "Chiemgaustr. (5, 20 m)",
+      "Chiemgaustr. (6, 20 m)",
+      "Chiemgaustr. (Platform 1, 20 m)",
+      "Chiemgaustr. (Bus stand 5, 20 m)",
+    ]);
+    expect(
+      groups.find((group) => group.stopName.includes("Platform 1"))
+        ?.directionName,
+    ).toBe("Configured Bus");
+    expect(
+      groups.find((group) => group.stopName.includes("Bus stand 5"))
+        ?.directionName,
+    ).toBe("->Other");
+  });
+
+  it("disambiguates duplicate MVG stop point labels", async () => {
+    const stop: NearbyStation = {
+      id: CHIEMGAUSTRASSE,
+      name: "Chiemgaustr.",
+      latitude: 48.106_7,
+      longitude: 11.596_3,
+      distanceMeters: 20,
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse([
+          mvgDeparture({
+            stopPointGlobalId: `${CHIEMGAUSTRASSE}:7:7`,
+            platform: 1,
+            transportType: "BUS",
+          }),
+          mvgDeparture({
+            stopPointGlobalId: `${CHIEMGAUSTRASSE}:8:8`,
+            platform: 1,
+            transportType: "BUS",
+          }),
+          mvgDeparture({
+            stopPointGlobalId: `${CHIEMGAUSTRASSE}:9:9`,
+            stopPositionNumber: 5,
+            transportType: "BUS",
+          }),
+          mvgDeparture({
+            stopPointGlobalId: `${CHIEMGAUSTRASSE}:10:10`,
+            stopPositionNumber: 5,
+            transportType: "BUS",
+          }),
+          mvgDeparture({
+            stopPointGlobalId: "de:09162:1108:12:12",
+            transportType: undefined,
+          }),
+          mvgDeparture({
+            stopPointGlobalId: "de:09162:9999:12:12",
+            transportType: undefined,
+          }),
+        ]),
+      ),
+    );
+    const updates: PollCycleResult[] = [];
+    const poller = new OnTheRunPoller(
+      nearbySourceForStations([stop]),
+      emptyCache(),
+      { radiusMeters: 100, smartSubStops: true },
+      { onUpdate: (result) => updates.push(result), onError: () => {} },
+      undefined,
+      [],
+      { attempts: 1, delayMs: 0 },
+    );
+    poller.setFixedLocation({ latitude: 48.106_7, longitude: 11.596_3 });
+
+    await poller.start();
+    poller.stop();
+
+    const names = updates[0].groups.map((group) => group.stopName);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "Chiemgaustr. (Bus platform 1, 20 m)",
+        "Chiemgaustr. (Bus stand 5, 20 m)",
+        "Chiemgaustr. (12 (12), 20 m)",
+      ]),
+    );
+  });
 });
 
 /** What one cycle rendered for a stop. */
 function groupsOf(result: PollCycleResult, stationId: string) {
   return result.groups.filter((group) => group.stationId === stationId);
+}
+
+/** A departure as the MVG API answers it. */
+function mvgDeparture(overrides: Record<string, unknown> = {}) {
+  const time = Date.now() + 5 * 60_000;
+  return {
+    realtimeDepartureTime: time,
+    plannedDepartureTime: time,
+    label: "139",
+    destination: "Trudering Bf.",
+    transportType: "BUS",
+    messages: [],
+    ...overrides,
+  };
 }
 
 /** A departure as the VBB API answers it, so the VBB adapter is the one used. */

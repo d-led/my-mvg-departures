@@ -2,6 +2,31 @@ import type { GroupedDepartures } from "../../domain/models/grouped-departures.j
 import type { DisplayConfiguration } from "../../domain/models/route-configuration.js";
 import { generatePastelColorFromText } from "../../utils/color-from-hash.js";
 
+function usesRandomColors(
+  group: GroupedDepartures,
+  routeDisplay?: DisplayConfiguration,
+): boolean {
+  if (group.randomHeaderColors != null) {
+    return group.randomHeaderColors;
+  }
+  return routeDisplay?.randomHeaderColors ?? false;
+}
+
+function brightnessOf(
+  group: GroupedDepartures,
+  routeDisplay?: DisplayConfiguration,
+): number {
+  if (group.headerBackgroundBrightness != null) {
+    return group.headerBackgroundBrightness;
+  }
+  return routeDisplay?.headerBackgroundBrightness ?? 0.7;
+}
+
+function headerTextOf(group: GroupedDepartures): string {
+  const directionClean = String(group.directionName ?? "").replace(/^->/, "");
+  return `${group.stopName} → ${directionClean}`;
+}
+
 export function generateHeaderColors(
   groups: GroupedDepartures[],
   routeDisplay?: DisplayConfiguration,
@@ -12,34 +37,17 @@ export function generateHeaderColors(
 
   for (let i = 1; i < groups.length; i++) {
     const group = groups[i];
-
-    const useRandomColors =
-      group.randomHeaderColors !== undefined &&
-      group.randomHeaderColors !== null
-        ? group.randomHeaderColors
-        : (routeDisplay?.randomHeaderColors ?? false);
-    const brightness =
-      group.headerBackgroundBrightness !== undefined &&
-      group.headerBackgroundBrightness !== null
-        ? group.headerBackgroundBrightness
-        : (routeDisplay?.headerBackgroundBrightness ?? 0.7);
-    const salt =
-      group.randomColorSalt !== undefined && group.randomColorSalt !== null
-        ? group.randomColorSalt
-        : 0;
+    const useRandomColors = usesRandomColors(group, routeDisplay);
+    const brightness = brightnessOf(group, routeDisplay);
+    const salt = group.randomColorSalt ?? 0;
 
     console.log(
       `[header-colors] Group ${i} (${group.stopName} [${group.stationId}] → ${group.directionName}): group.randomHeaderColors=${group.randomHeaderColors}, useRandomColors=${useRandomColors}, brightness=${brightness}, salt=${salt}`,
     );
 
     if (useRandomColors) {
-      const directionClean = String(group.directionName ?? "").replace(
-        /^->/,
-        "",
-      );
-      const headerText = `${group.stopName} → ${directionClean}`;
       group.headerColor = generatePastelColorFromText(
-        headerText,
+        headerTextOf(group),
         brightness,
         salt,
       );

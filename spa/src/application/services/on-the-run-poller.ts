@@ -16,6 +16,7 @@ import {
   type RetryPolicy,
 } from "../../utils/retry.js";
 import { rememberStationCoords } from "../../utils/station-coords.js";
+import { fetchWindowFor } from "../../utils/fetch-window.js";
 import { withoutExcludedTransportTypes } from "../../utils/transport-type-filter.js";
 import { createStopConfiguration } from "../../domain/models/stop-configuration.js";
 import { CompositeDepartureRepository } from "../../adapters/composite-departure-repository.js";
@@ -50,6 +51,19 @@ interface SubStopInfo {
 interface StopPlan {
   config: StopConfiguration;
   departures: Departure[];
+}
+
+interface PollBoard {
+  groupingService: DepartureGroupingService;
+  departureRepository: CompositeDepartureRepository;
+  fresh: boolean;
+  foldsDuplicates: boolean;
+  allGroups: GroupedDepartures[];
+  stopsWithDepartures: Set<string>;
+  suppressEmptyStopHeaders: Set<string>;
+  orderedStopConfigs: StopConfiguration[];
+  failures: StopFetchFailure[];
+  seenDepartureSets: Set<string>;
 }
 
 interface PlaceSubStop {
@@ -134,60 +148,9 @@ export class OnTheRunPoller {
   }
 
   private async poll(fresh: boolean): Promise<void> {
-    const fixed = this.fixedLocation;
-    const shouldUpdateLocation =
-      !fixed &&
-      (fresh ||
-        (this.config.updateLocationOnEveryPoll ?? true) ||
-        !this.lastLocation);
-    this.setStatus([
-      fixed
-        ? "Using fixed location..."
-        : shouldUpdateLocation
-          ? "Fetching location..."
-          : "Using last location...",
-    ]);
-    const location =
-      fixed ??
-      (shouldUpdateLocation
-        ? await this.fetchLocationOrExplain()
-        : this.lastLocation!);
-    if (shouldUpdateLocation) {
-      this.lastLocation = location;
-    }
-    const locationLabel = fixed
-      ? `Fixed location: ${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`
-      : shouldUpdateLocation
-        ? `Fetched location: ${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`
-        : `Using last location: ${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`;
-    this.setStatus([locationLabel, "Finding nearby stops..."]);
-    const nearby = this.nearbyFor(location.latitude, location.longitude);
-    const nearbyStations = await this.fetchNearbyStationsOrExplain(
-      nearby,
-      location,
-    );
-
-    const stationsInRange = this.filterStationsByRadius(
-      nearbyStations,
-      location,
-    );
-    this.rememberStopPositions(stationsInRange);
-    const radius = this.config.radiusMeters ?? 50;
-    const stopLabel = stationsInRange.length === 1 ? "stop" : "stops";
-    if (stationsInRange.length === 0) {
-      this.setStatus([
-        locationLabel,
-        `Found 0 stops in vicinity of ${radius}m`,
-        "Check location settings or increase the radius configuration",
-      ]);
-    } else {
-      this.setStatus([
-        locationLabel,
-        `Found ${stationsInRange.length} ${stopLabel} in vicinity of ${radius}m`,
-        "Preparing route config",
-      ]);
-    }
-
+    const located = await this.locate(fresh);
+    const nearby = this.nearbyFor(located.latitude, located.longitude);
+    const stationsInRange = await this.findStationsInRadius(located, nearby);
     if (stationsInRange.length === 0) {
       console.warn(`[${this.pollerId}] No nearby stations found within radius`);
       this.callbacks.onUpdate(
@@ -197,125 +160,12 @@ export class OnTheRunPoller {
       return;
     }
 
-    const baseStopConfigs = stationsInRange.map((station) =>
-      this.createBaseStopConfig(station, nearby.adapter),
+    const board = await this.collectBoard(
+      nearby.adapter,
+      stationsInRange,
+      fresh,
     );
-    const departureRepository = new CompositeDepartureRepository(
-      baseStopConfigs,
-      this.proxyUrl,
-    );
-    this.callbacks.onUnsupportedProviders?.(
-      departureRepository.getUnsupportedProviders(),
-    );
-    const groupingService = new DepartureGroupingService(departureRepository);
-
-    const allGroups: GroupedDepartures[] = [];
-    const stopsWithDepartures = new Set<string>();
-    const suppressEmptyStopHeaders = new Set<string>();
-    const orderedStopConfigs: StopConfiguration[] = [];
-    const failures: StopFetchFailure[] = [];
-    const seenDepartureSets = new Set<string>();
-    const foldsDuplicateRoutes = foldsDuplicateNearbyRoutes(nearby.adapter);
-
-    this.progress.begin(stationsInRange.length);
-
-    for (const station of stationsInRange) {
-      const baseStopConfig = this.createBaseStopConfig(station, nearby.adapter);
-
-      try {
-        const departures = await this.loadDepartures(
-          baseStopConfig,
-          departureRepository,
-          fresh,
-        );
-        const includedDepartures = withoutExcludedTransportTypes(
-          departures,
-          this.config.excludeTransportTypes,
-        );
-        if (foldsDuplicateRoutes && includedDepartures.length > 0) {
-          const signature = departureSignature(includedDepartures);
-          if (seenDepartureSets.has(signature)) {
-            console.log(
-              `[${this.pollerId}] Skipping ${station.name}: a nearer stop returned the same routes`,
-            );
-            this.progress.settle(true);
-            continue;
-          }
-          seenDepartureSets.add(signature);
-        }
-
-        const subStops = this.config.smartSubStops
-          ? this.deriveSubStops(includedDepartures)
-          : [];
-
-        const useSubStops = subStops.length > 1;
-        const stopPlans = this.buildStopPlansForStation(
-          station,
-          baseStopConfig,
-          includedDepartures,
-          subStops,
-          useSubStops,
-        );
-        orderedStopConfigs.push(...stopPlans.map((plan) => plan.config));
-
-        if (useSubStops && stopPlans[0].departures.length === 0) {
-          suppressEmptyStopHeaders.add(baseStopConfig.stationId);
-        }
-
-        const stationGroups: GroupedDepartures[] = [];
-        for (const plan of stopPlans) {
-          stationGroups.push(
-            ...groupingService.groupDepartures(
-              plan.departures,
-              plan.config,
-              new Date(),
-              this.routeDisplay?.wordReplacements,
-            ),
-          );
-        }
-        this.lastKnown.remember(station.id, stationGroups);
-        this.appendGroups(allGroups, stopsWithDepartures, stationGroups);
-
-        this.progress.settle(true);
-      } catch (error) {
-        const failure = createStopFetchFailure(baseStopConfig, error);
-        failures.push(failure);
-        console.error(
-          `[${this.pollerId}] API poll error for ${station.name}: ${failure.message}`,
-        );
-        // The station keeps what it last delivered, marked as not refreshed,
-        // so a hiccup does not blank a stop that is already on the screen.
-        this.appendGroups(
-          allGroups,
-          stopsWithDepartures,
-          this.lastKnown.stale(station.id),
-        );
-        this.progress.settle(false);
-      }
-    }
-
-    const failedStationIds = new Set(
-      failures.map((failure) => failure.stationId),
-    );
-    for (const stopConfig of orderedStopConfigs) {
-      if (!stopsWithDepartures.has(stopConfig.stationId)) {
-        if (suppressEmptyStopHeaders.has(stopConfig.stationId)) {
-          continue;
-        }
-        allGroups.push({
-          directionName: stopConfig.stationName,
-          stopName: stopConfig.stationName,
-          stationId: stopConfig.stationId,
-          departures: [],
-          refreshFailed: failedStationIds.has(stopConfig.stationId),
-          randomHeaderColors: stopConfig.randomHeaderColors,
-          headerBackgroundBrightness: stopConfig.headerBackgroundBrightness,
-          randomColorSalt: stopConfig.randomColorSalt,
-        });
-      }
-    }
-
-    generateHeaderColors(allGroups, this.routeDisplay);
+    generateHeaderColors(board.allGroups, this.routeDisplay);
 
     if (!this.loop.isRunning) {
       console.log(
@@ -325,16 +175,239 @@ export class OnTheRunPoller {
     }
 
     console.log(
-      `[${this.pollerId}] Combined ${allGroups.length} direction group(s) from ${this.progress.stopsOk} stop(s), ${failures.length} error(s)`,
+      `[${this.pollerId}] Combined ${board.allGroups.length} direction group(s) from ${this.progress.stopsOk} stop(s), ${board.failures.length} error(s)`,
     );
     this.callbacks.onUpdate(
       {
-        groups: [...allGroups],
+        groups: [...board.allGroups],
         successCount: this.progress.stopsOk,
-        failures,
+        failures: board.failures,
       },
       this.pollerId,
     );
+  }
+
+  private shouldUpdateLocation(
+    fixed: { latitude: number; longitude: number } | null,
+    fresh: boolean,
+  ): boolean {
+    if (fixed) {
+      return false;
+    }
+    return (
+      fresh ||
+      (this.config.updateLocationOnEveryPoll ?? true) ||
+      !this.lastLocation
+    );
+  }
+
+  private async locate(fresh: boolean): Promise<{
+    latitude: number;
+    longitude: number;
+    label: string;
+  }> {
+    const fixed = this.fixedLocation;
+    const shouldUpdate = this.shouldUpdateLocation(fixed, fresh);
+    this.setStatus([locationStatusMessage(fixed !== null, shouldUpdate)]);
+    const location =
+      fixed ??
+      (shouldUpdate ? await this.fetchLocationOrExplain() : this.lastLocation!);
+    if (shouldUpdate) {
+      this.lastLocation = location;
+    }
+    const label = locationLabel(fixed !== null, shouldUpdate, location);
+    this.setStatus([label, "Finding nearby stops..."]);
+    return { ...location, label };
+  }
+
+  private async findStationsInRadius(
+    located: { latitude: number; longitude: number; label: string },
+    nearby: NearbySource,
+  ): Promise<NearbyStation[]> {
+    const nearbyStations = await this.fetchNearbyStationsOrExplain(
+      nearby,
+      located,
+    );
+    const stationsInRange = this.filterStationsByRadius(
+      nearbyStations,
+      located,
+    );
+    this.rememberStopPositions(stationsInRange);
+    this.announceStations(stationsInRange.length, located.label);
+    return stationsInRange;
+  }
+
+  private announceStations(count: number, locationLabel: string): void {
+    const radius = this.config.radiusMeters ?? 50;
+    if (count === 0) {
+      this.setStatus([
+        locationLabel,
+        `Found 0 stops in vicinity of ${radius}m`,
+        "Check location settings or increase the radius configuration",
+      ]);
+      return;
+    }
+    const stopLabel = count === 1 ? "stop" : "stops";
+    this.setStatus([
+      locationLabel,
+      `Found ${count} ${stopLabel} in vicinity of ${radius}m`,
+      "Preparing route config",
+    ]);
+  }
+
+  private async collectBoard(
+    adapter: string,
+    stationsInRange: NearbyStation[],
+    fresh: boolean,
+  ): Promise<PollBoard> {
+    const baseStopConfigs = stationsInRange.map((station) =>
+      this.createBaseStopConfig(station, adapter),
+    );
+    const departureRepository = new CompositeDepartureRepository(
+      baseStopConfigs,
+      this.proxyUrl,
+    );
+    this.callbacks.onUnsupportedProviders?.(
+      departureRepository.getUnsupportedProviders(),
+    );
+    const board: PollBoard = {
+      groupingService: new DepartureGroupingService(departureRepository),
+      departureRepository,
+      fresh,
+      foldsDuplicates: foldsDuplicateNearbyRoutes(adapter),
+      allGroups: [],
+      stopsWithDepartures: new Set(),
+      suppressEmptyStopHeaders: new Set(),
+      orderedStopConfigs: [],
+      failures: [],
+      seenDepartureSets: new Set(),
+    };
+    this.progress.begin(stationsInRange.length);
+    for (const station of stationsInRange) {
+      await this.pollStation(board, station, adapter);
+    }
+    this.appendEmptyStopHeaders(board);
+    return board;
+  }
+
+  private async pollStation(
+    board: PollBoard,
+    station: NearbyStation,
+    adapter: string,
+  ): Promise<void> {
+    const baseStopConfig = this.createBaseStopConfig(station, adapter);
+    try {
+      const departures = await this.loadDepartures(
+        baseStopConfig,
+        board.departureRepository,
+        board.fresh,
+      );
+      const includedDepartures = withoutExcludedTransportTypes(
+        departures,
+        this.config.excludeTransportTypes,
+      );
+      if (this.skipDuplicateRoutes(board, station, includedDepartures)) {
+        this.progress.settle(true);
+        return;
+      }
+      this.addStationGroups(board, station, baseStopConfig, includedDepartures);
+      this.progress.settle(true);
+    } catch (error) {
+      const failure = createStopFetchFailure(baseStopConfig, error);
+      board.failures.push(failure);
+      console.error(
+        `[${this.pollerId}] API poll error for ${station.name}: ${failure.message}`,
+      );
+      // The station keeps what it last delivered, marked as not refreshed,
+      // so a hiccup does not blank a stop that is already on the screen.
+      this.appendGroups(
+        board.allGroups,
+        board.stopsWithDepartures,
+        this.lastKnown.stale(station.id),
+      );
+      this.progress.settle(false);
+    }
+  }
+
+  private skipDuplicateRoutes(
+    board: PollBoard,
+    station: NearbyStation,
+    departures: Departure[],
+  ): boolean {
+    if (!board.foldsDuplicates || departures.length === 0) {
+      return false;
+    }
+    const signature = departureSignature(departures);
+    if (!board.seenDepartureSets.has(signature)) {
+      board.seenDepartureSets.add(signature);
+      return false;
+    }
+    console.log(
+      `[${this.pollerId}] Skipping ${station.name}: a nearer stop returned the same routes`,
+    );
+    return true;
+  }
+
+  private addStationGroups(
+    board: PollBoard,
+    station: NearbyStation,
+    baseStopConfig: StopConfiguration,
+    includedDepartures: Departure[],
+  ): void {
+    const subStops = this.config.smartSubStops
+      ? this.deriveSubStops(includedDepartures)
+      : [];
+    const useSubStops = subStops.length > 1;
+    const stopPlans = this.buildStopPlansForStation(
+      station,
+      baseStopConfig,
+      includedDepartures,
+      subStops,
+      useSubStops,
+    );
+    board.orderedStopConfigs.push(...stopPlans.map((plan) => plan.config));
+    if (useSubStops && stopPlans[0].departures.length === 0) {
+      board.suppressEmptyStopHeaders.add(baseStopConfig.stationId);
+    }
+
+    const stationGroups = stopPlans.flatMap((plan) =>
+      board.groupingService.groupDepartures(
+        plan.departures,
+        plan.config,
+        new Date(),
+        this.routeDisplay?.wordReplacements,
+      ),
+    );
+    this.lastKnown.remember(station.id, stationGroups);
+    this.appendGroups(
+      board.allGroups,
+      board.stopsWithDepartures,
+      stationGroups,
+    );
+  }
+
+  private appendEmptyStopHeaders(board: PollBoard): void {
+    const failedStationIds = new Set(
+      board.failures.map((failure) => failure.stationId),
+    );
+    for (const stopConfig of board.orderedStopConfigs) {
+      if (
+        board.stopsWithDepartures.has(stopConfig.stationId) ||
+        board.suppressEmptyStopHeaders.has(stopConfig.stationId)
+      ) {
+        continue;
+      }
+      board.allGroups.push({
+        directionName: stopConfig.stationName,
+        stopName: stopConfig.stationName,
+        stationId: stopConfig.stationId,
+        departures: [],
+        refreshFailed: failedStationIds.has(stopConfig.stationId),
+        randomHeaderColors: stopConfig.randomHeaderColors,
+        headerBackgroundBrightness: stopConfig.headerBackgroundBrightness,
+        randomColorSalt: stopConfig.randomColorSalt,
+      });
+    }
   }
 
   /** Adds groups to the board and records which stops now have departures. */
@@ -601,102 +674,17 @@ export class OnTheRunPoller {
 
   /** MVG-style sub-stops, identified by the API's stopPointGlobalId. */
   private deriveStopPointSubStops(departures: Departure[]): SubStopInfo[] {
-    const subStops = new Map<
-      string,
-      {
-        platforms: Set<string>;
-        stopPositions: Set<string>;
-        transportTypes: Set<string>;
-      }
-    >();
-
-    for (const departure of departures) {
-      const stopPointId = departure.stopPointGlobalId;
-      if (!stopPointId || !this.isStopPointId(stopPointId)) {
-        continue;
-      }
-      if (!subStops.has(stopPointId)) {
-        subStops.set(stopPointId, {
-          platforms: new Set(),
-          stopPositions: new Set(),
-          transportTypes: new Set(),
-        });
-      }
-      const entry = subStops.get(stopPointId)!;
-      if (departure.platform) {
-        entry.platforms.add(departure.platform);
-      }
-      if (departure.stopPosition) {
-        entry.stopPositions.add(departure.stopPosition);
-      }
-      if (departure.transportType) {
-        entry.transportTypes.add(departure.transportType);
-      }
-    }
-
-    const entries = Array.from(subStops.entries()).map(
-      ([stopPointId, entry]) => {
-        const transportType =
-          entry.transportTypes.values().next().value ?? "Stop";
-        const platform =
-          entry.platforms.size === 1
-            ? entry.platforms.values().next().value
-            : undefined;
-        const stopPosition =
-          entry.stopPositions.size === 1
-            ? entry.stopPositions.values().next().value
-            : undefined;
-        const modeOrder = this.placeMode(transportType).sortOrder;
-        const sortPlace =
-          platform ?? stopPosition ?? this.extractStopNumber(stopPointId);
-        const label =
-          platform !== undefined
-            ? `Platform ${platform}`
-            : stopPosition !== undefined
-              ? `${transportType} stand ${stopPosition}`
-              : this.extractStopNumber(stopPointId);
-        return {
-          stopPointId,
-          label,
-          sortOrder: modeOrder,
-          sortPlace,
-          transportType,
-          platform,
-          stopPosition,
-        };
-      },
-    );
-
-    const labelCounts = new Map<string, number>();
-    for (const entry of entries) {
-      labelCounts.set(entry.label, (labelCounts.get(entry.label) ?? 0) + 1);
-    }
-
+    const entries = stopPointEntries(departures);
+    const labelCounts = countLabels(entries);
     return entries.map((entry) => ({
       stopPointId: entry.stopPointId,
       label:
         (labelCounts.get(entry.label) ?? 0) > 1
-          ? this.disambiguateStopPointLabel(entry)
+          ? disambiguateStopPointLabel(entry)
           : entry.label,
       sortOrder: entry.sortOrder,
       sortPlace: entry.sortPlace,
     }));
-  }
-
-  private disambiguateStopPointLabel(entry: {
-    label: string;
-    stopPointId: string;
-    transportType: string;
-    platform?: string;
-    stopPosition?: string;
-  }): string {
-    if (entry.platform !== undefined) {
-      return this.shortPlatformLabel(entry.transportType, entry.platform);
-    }
-    if (entry.stopPosition !== undefined) {
-      return `${entry.transportType} stand ${entry.stopPosition}`;
-    }
-    return `${entry.label} (${this.extractStopNumber(entry.stopPointId)})`;
   }
 
   /** VBB/VRR-style sub-stops: rail platforms, then tram and bus stands. */
@@ -728,19 +716,8 @@ export class OnTheRunPoller {
 
   private disambiguatePlaceLabel(place: PlaceSubStop): string {
     return place.rail
-      ? this.shortPlatformLabel(place.transportType, place.place)
+      ? shortPlatformLabel(place.transportType, place.place)
       : `${place.label} (${place.transportType})`;
-  }
-
-  /** "U-Bahn platform 2" takes too much room in a header; "U-Pl. 2" fits. */
-  private shortPlatformLabel(transportType: string, platform: string): string {
-    if (transportType === "U-Bahn") {
-      return `U-Pl. ${platform}`;
-    }
-    if (transportType === "S-Bahn") {
-      return `S-Pl. ${platform}`;
-    }
-    return `${transportType} platform ${platform}`;
   }
 
   private placeSubStopKey(departure: Departure): string | null {
@@ -755,7 +732,7 @@ export class OnTheRunPoller {
       return null;
     }
 
-    const mode = this.placeMode(departure.transportType);
+    const mode = placeMode(departure.transportType);
     const label = mode.rail
       ? `Platform ${place}`
       : mode.id === "ferry"
@@ -769,57 +746,6 @@ export class OnTheRunPoller {
       transportType: departure.transportType,
       rail: mode.rail,
     };
-  }
-
-  /**
-   * VBB's platform numbers are per line family: a U-Bahn platform 1 and an
-   * S-Bahn platform 1 are different places, so the key keeps the mode. The
-   * order keeps each mode's platforms together: U-Bahn, then S-Bahn, then the
-   * other rail, tram, bus and ferry.
-   */
-  private placeMode(transportType: string): {
-    id: string;
-    label: string;
-    sortOrder: number;
-    rail: boolean;
-  } {
-    if (transportType === "Tram") {
-      return { id: "tram", label: "Tram", sortOrder: 3, rail: false };
-    }
-    if (transportType === "Bus" || transportType === "Regionalbus") {
-      return {
-        id: "bus",
-        label: transportType === "Regionalbus" ? "Regional bus" : "Bus",
-        sortOrder: 4,
-        rail: false,
-      };
-    }
-    if (transportType === "Ferry") {
-      return { id: "ferry", label: "Ferry", sortOrder: 5, rail: false };
-    }
-    if (transportType === "U-Bahn") {
-      return { id: "ubahn", label: "U-Bahn", sortOrder: 0, rail: true };
-    }
-    if (transportType === "S-Bahn") {
-      return { id: "sbahn", label: "S-Bahn", sortOrder: 1, rail: true };
-    }
-    return {
-      id: transportType.toLowerCase(),
-      label: transportType,
-      sortOrder: 2,
-      rail: true,
-    };
-  }
-
-  private isStopPointId(stationId: string): boolean {
-    const parts = stationId.split(":");
-    return (
-      parts.length >= 5 && parts[parts.length - 1] === parts[parts.length - 2]
-    );
-  }
-
-  private extractStopNumber(stopPointId: string): string {
-    return stopPointId.split(":").slice(-1)[0] ?? stopPointId;
   }
 
   private filterStationsByRadius(
@@ -890,11 +816,8 @@ export class OnTheRunPoller {
     fresh: boolean,
   ): Promise<Departure[]> {
     if (!fresh) {
-      const cached = await this.cache.get(stopConfig.stationId);
-      if (cached && cached.length > 0) {
-        console.log(
-          `[${this.pollerId}] Using cached data for ${stopConfig.stationName} (${cached.length} departures)`,
-        );
+      const cached = await this.cachedDepartures(stopConfig);
+      if (cached) {
         return cached;
       }
     }
@@ -902,29 +825,40 @@ export class OnTheRunPoller {
     console.log(
       `[${this.pollerId}] Fetching departures for ${stopConfig.stationName} (${stopConfig.stationId})`,
     );
+    const departures = await this.fetchWithRetry(
+      stopConfig,
+      departureRepository,
+    );
+    if (departures.length > 0) {
+      await this.cache.set(stopConfig.stationId, departures, 60);
+    }
+    return departures;
+  }
 
-    const configuredLimit = stopConfig.maxDeparturesFetch ?? 50;
-    const minLimitForDisplay =
-      (stopConfig.maxHoursInAdvance ?? 0) >= 1
-        ? Math.ceil(stopConfig.maxHoursInAdvance! * 30)
-        : 0;
-    const fetchLimit = Math.max(configuredLimit, minLimitForDisplay);
+  private async cachedDepartures(
+    stopConfig: StopConfiguration,
+  ): Promise<Departure[] | null> {
+    const cached = await this.cache.get(stopConfig.stationId);
+    if (!cached || cached.length === 0) {
+      return null;
+    }
+    console.log(
+      `[${this.pollerId}] Using cached data for ${stopConfig.stationName} (${cached.length} departures)`,
+    );
+    return cached;
+  }
 
-    const configuredDuration = stopConfig.fetchMaxMinutesInAdvance ?? 120;
-    const minDurationForDisplay =
-      (stopConfig.maxHoursInAdvance ?? 0) >= 1
-        ? stopConfig.maxHoursInAdvance! * 60
-        : 0;
-    const durationMinutes = Math.max(configuredDuration, minDurationForDisplay);
-
-    const departures = await withRetries(
+  private async fetchWithRetry(
+    stopConfig: StopConfiguration,
+    departureRepository: CompositeDepartureRepository,
+  ): Promise<Departure[]> {
+    return withRetries(
       () =>
         this.progress.whileAwaiting(stopConfig.stationName, () =>
-          departureRepository.getDepartures(stopConfig.stationId, {
-            limit: fetchLimit,
-            offsetMinutes: stopConfig.departureLeewayMinutes ?? 0,
-            durationMinutes,
-          }),
+          departureRepository.getDepartures(
+            stopConfig.stationId,
+            fetchWindowFor(stopConfig),
+          ),
         ),
       this.retryPolicy,
       {
@@ -941,12 +875,6 @@ export class OnTheRunPoller {
           ),
       },
     );
-
-    if (departures.length > 0) {
-      await this.cache.set(stopConfig.stationId, departures, 60);
-    }
-
-    return departures;
   }
 
   private setStatus(messages: string[]): void {
@@ -984,8 +912,190 @@ export class OnTheRunPoller {
   }
 }
 
+function isStopPointId(stationId: string): boolean {
+  const parts = stationId.split(":");
+  return (
+    parts.length >= 5 && parts[parts.length - 1] === parts[parts.length - 2]
+  );
+}
+
+function stopNumber(stopPointId: string): string {
+  return stopPointId.split(":").slice(-1)[0] ?? stopPointId;
+}
+
+function singleValue(values: Set<string>): string | undefined {
+  return values.size === 1 ? values.values().next().value : undefined;
+}
+
+function firstValue(values: Set<string>, fallback: string): string {
+  return values.values().next().value ?? fallback;
+}
+
+function stopPointLabel(
+  transportType: string,
+  platform: string | undefined,
+  stopPosition: string | undefined,
+  number: string,
+): string {
+  if (platform !== undefined) {
+    return `Platform ${platform}`;
+  }
+  if (stopPosition !== undefined) {
+    return `${transportType} stand ${stopPosition}`;
+  }
+  return number;
+}
+
+function stopPointEntries(departures: Departure[]) {
+  const subStops = new Map<
+    string,
+    {
+      platforms: Set<string>;
+      stopPositions: Set<string>;
+      transportTypes: Set<string>;
+    }
+  >();
+
+  for (const departure of departures) {
+    const stopPointId = departure.stopPointGlobalId;
+    if (!stopPointId || !isStopPointId(stopPointId)) {
+      continue;
+    }
+    const entry = subStops.get(stopPointId) ?? {
+      platforms: new Set<string>(),
+      stopPositions: new Set<string>(),
+      transportTypes: new Set<string>(),
+    };
+    if (departure.platform) {
+      entry.platforms.add(departure.platform);
+    }
+    if (departure.stopPosition) {
+      entry.stopPositions.add(departure.stopPosition);
+    }
+    if (departure.transportType) {
+      entry.transportTypes.add(departure.transportType);
+    }
+    subStops.set(stopPointId, entry);
+  }
+
+  return Array.from(subStops.entries()).map(([stopPointId, entry]) => {
+    const transportType = firstValue(entry.transportTypes, "Stop");
+    const platform = singleValue(entry.platforms);
+    const stopPosition = singleValue(entry.stopPositions);
+    const number = stopNumber(stopPointId);
+    return {
+      stopPointId,
+      label: stopPointLabel(transportType, platform, stopPosition, number),
+      sortOrder: placeMode(transportType).sortOrder,
+      sortPlace: platform ?? stopPosition ?? number,
+      transportType,
+      platform,
+      stopPosition,
+    };
+  });
+}
+
+function countLabels(entries: { label: string }[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const entry of entries) {
+    counts.set(entry.label, (counts.get(entry.label) ?? 0) + 1);
+  }
+  return counts;
+}
+
+function disambiguateStopPointLabel(entry: {
+  label: string;
+  stopPointId: string;
+  transportType: string;
+  platform?: string;
+  stopPosition?: string;
+}): string {
+  if (entry.platform !== undefined) {
+    return shortPlatformLabel(entry.transportType, entry.platform);
+  }
+  if (entry.stopPosition !== undefined) {
+    return `${entry.transportType} stand ${entry.stopPosition}`;
+  }
+  return `${entry.label} (${stopNumber(entry.stopPointId)})`;
+}
+
+/** "U-Bahn platform 2" takes too much room in a header; "U-Pl. 2" fits. */
+function shortPlatformLabel(transportType: string, platform: string): string {
+  if (transportType === "U-Bahn") {
+    return `U-Pl. ${platform}`;
+  }
+  if (transportType === "S-Bahn") {
+    return `S-Pl. ${platform}`;
+  }
+  return `${transportType} platform ${platform}`;
+}
+
+/**
+ * VBB's platform numbers are per line family: a U-Bahn platform 1 and an
+ * S-Bahn platform 1 are different places, so the key keeps the mode. The
+ * order keeps each mode's platforms together: U-Bahn, then S-Bahn, then the
+ * other rail, tram, bus and ferry.
+ */
+function placeMode(transportType: string): {
+  id: string;
+  label: string;
+  sortOrder: number;
+  rail: boolean;
+} {
+  if (transportType === "Tram") {
+    return { id: "tram", label: "Tram", sortOrder: 3, rail: false };
+  }
+  if (transportType === "Bus" || transportType === "Regionalbus") {
+    return {
+      id: "bus",
+      label: transportType === "Regionalbus" ? "Regional bus" : "Bus",
+      sortOrder: 4,
+      rail: false,
+    };
+  }
+  if (transportType === "Ferry") {
+    return { id: "ferry", label: "Ferry", sortOrder: 5, rail: false };
+  }
+  if (transportType === "U-Bahn") {
+    return { id: "ubahn", label: "U-Bahn", sortOrder: 0, rail: true };
+  }
+  if (transportType === "S-Bahn") {
+    return { id: "sbahn", label: "S-Bahn", sortOrder: 1, rail: true };
+  }
+  return {
+    id: transportType.toLowerCase(),
+    label: transportType,
+    sortOrder: 2,
+    rail: true,
+  };
+}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function locationStatusMessage(
+  hasFixed: boolean,
+  shouldUpdate: boolean,
+): string {
+  if (hasFixed) {
+    return "Using fixed location...";
+  }
+  return shouldUpdate ? "Fetching location..." : "Using last location...";
+}
+
+function locationLabel(
+  hasFixed: boolean,
+  shouldUpdate: boolean,
+  location: { latitude: number; longitude: number },
+): string {
+  const coords = `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`;
+  if (hasFixed) {
+    return `Fixed location: ${coords}`;
+  }
+  return shouldUpdate
+    ? `Fetched location: ${coords}`
+    : `Using last location: ${coords}`;
 }
 
 /**
